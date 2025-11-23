@@ -23,7 +23,7 @@ export const config = {
     origin: (() => {
       const origins = process.env.CORS_ORIGIN || 'http://localhost:3000';
       
-      // Si es un wildcard o función, retornar directamente
+      // Si es un wildcard, retornar directamente
       if (origins === '*') return '*';
       
       // Soportar múltiples orígenes separados por coma
@@ -32,28 +32,46 @@ export const config = {
         return trimmed.endsWith('/') ? trimmed.slice(0, -1) : trimmed;
       });
       
-      // Si hay un patrón de Vercel, crear función de validación
-      if (originList.some(o => o.includes('vercel.app'))) {
-        return (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
-          // Permitir requests sin origin (como Postman)
-          if (!origin) return callback(null, true);
-          
-          // Permitir todos los subdominios de vercel.app del proyecto
-          if (origin.includes('vercel.app') && 
-              (origin.includes('kardex-com') || origin.includes('jomaguevcos'))) {
-            return callback(null, true);
-          }
-          
-          // Verificar si está en la lista explícita
-          if (originList.includes(origin)) {
-            return callback(null, true);
-          }
-          
-          callback(new Error('Not allowed by CORS'));
-        };
-      }
-      
-      return originList.length === 1 ? originList[0] : originList;
+      // Crear función de validación más robusta
+      return (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => {
+        // Permitir requests sin origin (como Postman, curl, etc.)
+        if (!origin) {
+          return callback(null, true);
+        }
+        
+        // Normalizar el origin (remover trailing slash)
+        const normalizedOrigin = origin.endsWith('/') ? origin.slice(0, -1) : origin;
+        
+        // Verificar si está en la lista explícita
+        if (originList.includes(normalizedOrigin)) {
+          return callback(null, true);
+        }
+        
+        // Permitir localhost en desarrollo
+        if (normalizedOrigin.includes('localhost') || normalizedOrigin.includes('127.0.0.1')) {
+          return callback(null, true);
+        }
+        
+        // Permitir todos los subdominios de vercel.app
+        if (normalizedOrigin.includes('vercel.app')) {
+          return callback(null, true);
+        }
+        
+        // Permitir dominios de Railway
+        if (normalizedOrigin.includes('railway.app') || normalizedOrigin.includes('railway.tech')) {
+          return callback(null, true);
+        }
+        
+        // En desarrollo, ser más permisivo
+        if (process.env.NODE_ENV === 'development') {
+          console.warn(`⚠️ CORS: Origin no permitido pero en desarrollo: ${normalizedOrigin}`);
+          return callback(null, true);
+        }
+        
+        // Rechazar en producción si no está en la lista
+        console.error(`❌ CORS: Origin no permitido: ${normalizedOrigin}`);
+        callback(new Error('Not allowed by CORS'));
+      });
     })()
   },
   
