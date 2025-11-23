@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, Request, Response, NextFunction } from 'express';
 import { 
   login, 
   register, 
@@ -78,7 +78,39 @@ router.post('/change-password', authenticateToken, validate(changePasswordSchema
 
 // Nuevas rutas de perfil
 router.put('/perfil', authenticateToken, validate(actualizarPerfilSchema), actualizarPerfil);
-router.post('/upload-foto', authenticateToken, upload.single('foto'), uploadFotoPerfil);
+router.post('/upload-foto', authenticateToken, upload.single('foto'), (req, res, next): void => {
+  // Manejar errores de multer
+  const multerError = (req as any).fileValidationError || (req as any).multerError;
+  if (multerError) {
+    if (multerError.code === 'LIMIT_FILE_SIZE') {
+      res.status(400).json({
+        success: false,
+        message: 'El archivo es demasiado grande. El tamaño máximo es 5MB'
+      });
+      return;
+    }
+    if (multerError.code === 'LIMIT_UNEXPECTED_FILE') {
+      res.status(400).json({
+        success: false,
+        message: 'Campo de archivo inesperado'
+      });
+      return;
+    }
+    if (multerError.message && multerError.message.includes('Solo se permiten archivos de imagen')) {
+      res.status(400).json({
+        success: false,
+        message: 'Solo se permiten archivos de imagen (jpeg, jpg, png, gif, webp)'
+      });
+      return;
+    }
+    res.status(400).json({
+      success: false,
+      message: multerError.message || 'Error al procesar el archivo'
+    });
+    return;
+  }
+  next();
+}, uploadFotoPerfil);
 router.put('/preferencias', authenticateToken, validate(actualizarPreferenciasSchema), actualizarPreferencias);
 
 // Registro público de cliente

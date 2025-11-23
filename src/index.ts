@@ -67,30 +67,21 @@ if (!fs.existsSync(uploadsPath)) {
   fs.mkdirSync(path.join(uploadsPath, 'comprobantes'), { recursive: true });
 }
 
-// Middleware para servir archivos estáticos con mejor manejo de errores
-app.use('/uploads', (req, res, next) => {
-  // Ignorar query strings para la verificación del archivo
-  const cleanPath = req.path.split('?')[0];
-  const filePath = path.join(uploadsPath, cleanPath);
-  
-  // Verificar si el archivo existe
-  if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
-    // Servir el archivo usando express.static
-    express.static(uploadsPath, { 
-      fallthrough: false,
-      setHeaders: (res, filePath) => {
-        res.set('Cache-Control', 'public, max-age=31536000');
-      }
-    })(req, res, next);
-  } else {
-    // Si el archivo no existe, retornar 404 sin lanzar error
-    // Esto evita que el middleware notFound capture la ruta
-    res.status(404).json({
-      success: false,
-      message: 'Archivo no encontrado'
-    });
-  }
-});
+// Servir archivos estáticos (uploads) - simplificado para mejor compatibilidad
+app.use('/uploads', express.static(uploadsPath, {
+  setHeaders: (res, filePath) => {
+    // Headers para imágenes
+    if (filePath.match(/\.(jpg|jpeg|png|gif|webp)$/i)) {
+      res.set('Content-Type', `image/${path.extname(filePath).slice(1).toLowerCase()}`);
+      res.set('Cache-Control', 'public, max-age=31536000, immutable');
+    } else {
+      res.set('Cache-Control', 'public, max-age=3600');
+    }
+    // Permitir CORS para imágenes
+    res.set('Access-Control-Allow-Origin', '*');
+  },
+  fallthrough: false
+}));
 
 // Asegurar que el directorio de comprobantes existe
 const comprobantesPath = path.join(uploadsPath, 'comprobantes');

@@ -50,7 +50,9 @@ const fileFilter = (req: any, file: Express.Multer.File, cb: multer.FileFilterCa
   if (extname && mimetype) {
     cb(null, true);
   } else {
-    cb(new Error('Solo se permiten archivos de imagen (jpeg, jpg, png, gif, webp)'));
+    const error = new Error('Solo se permiten archivos de imagen (jpeg, jpg, png, gif, webp)');
+    (req as any).fileValidationError = error;
+    cb(error);
   }
 };
 

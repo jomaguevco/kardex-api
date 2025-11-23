@@ -395,6 +395,7 @@ export const uploadFotoPerfil = async (req: Request, res: Response): Promise<voi
   try {
     const usuarioId = (req as any).user?.id;
     if (!usuarioId) {
+      console.warn('uploadFotoPerfil: Intento de subir foto sin autenticación');
       res.status(401).json({
         success: false,
         message: 'No autenticado'
@@ -402,7 +403,18 @@ export const uploadFotoPerfil = async (req: Request, res: Response): Promise<voi
       return;
     }
 
+    // Verificar si hay error de multer (tamaño de archivo, tipo no permitido, etc.)
+    if ((req as any).fileValidationError) {
+      console.error('uploadFotoPerfil: Error de validación de archivo:', (req as any).fileValidationError);
+      res.status(400).json({
+        success: false,
+        message: (req as any).fileValidationError
+      });
+      return;
+    }
+
     if (!req.file) {
+      console.warn('uploadFotoPerfil: No se proporcionó archivo', { usuarioId, hasFile: !!req.file });
       res.status(400).json({
         success: false,
         message: 'No se ha proporcionado ningún archivo'
@@ -410,8 +422,17 @@ export const uploadFotoPerfil = async (req: Request, res: Response): Promise<voi
       return;
     }
 
+    console.log('uploadFotoPerfil: Procesando archivo', {
+      usuarioId,
+      filename: req.file.filename,
+      originalname: req.file.originalname,
+      mimetype: req.file.mimetype,
+      size: req.file.size
+    });
+
     const usuario = await Usuario.findByPk(usuarioId);
     if (!usuario) {
+      console.error('uploadFotoPerfil: Usuario no encontrado', { usuarioId });
       res.status(404).json({
         success: false,
         message: 'Usuario no encontrado'
@@ -425,6 +446,12 @@ export const uploadFotoPerfil = async (req: Request, res: Response): Promise<voi
     // Actualizar foto de perfil
     await usuario.update({ foto_perfil: fotoUrl });
 
+    console.log('uploadFotoPerfil: Foto actualizada exitosamente', {
+      usuarioId,
+      fotoUrl,
+      filename: req.file.filename
+    });
+
     res.json({
       success: true,
       message: 'Foto de perfil actualizada exitosamente',
@@ -432,11 +459,16 @@ export const uploadFotoPerfil = async (req: Request, res: Response): Promise<voi
         foto_perfil: fotoUrl
       }
     });
-  } catch (error) {
-    console.error('Error al subir foto de perfil:', error);
+  } catch (error: any) {
+    console.error('uploadFotoPerfil: Error al subir foto de perfil', {
+      error: error?.message,
+      stack: error?.stack,
+      name: error?.name,
+      usuarioId: (req as any).user?.id
+    });
     res.status(500).json({
       success: false,
-      message: 'Error interno del servidor'
+      message: error?.message || 'Error interno del servidor al procesar la foto'
     });
   }
 };
