@@ -1017,6 +1017,8 @@ export const uploadComprobante = async (req: Request, res: Response): Promise<vo
 
 /**
  * Marcar pedido como pagado (Cliente)
+ * @deprecated Esta función está deprecada. Los pedidos ahora deben crearse y pagarse inmediatamente usando crearPedidoYpagar.
+ * Esta función se mantiene solo para compatibilidad con pedidos antiguos en estado BORRADOR (legacy).
  */
 export const marcarComoPagado = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -1024,7 +1026,8 @@ export const marcarComoPagado = async (req: Request, res: Response): Promise<voi
     const { metodo_pago, comprobante_pago } = req.body;
     const usuarioId: number | undefined = (req as any).user?.id;
 
-    console.log('marcarComoPagado - Request:', { id, metodo_pago, usuarioId });
+    console.log('marcarComoPagado - Request (LEGACY):', { id, metodo_pago, usuarioId });
+    console.warn('marcarComoPagado - Esta función está deprecada. Use crearPedidoYpagar para crear pedidos pagados.');
 
     if (!usuarioId) {
       res.status(401).json({
@@ -1524,6 +1527,8 @@ export const getDetallePedido = async (req: Request, res: Response): Promise<voi
 
 /**
  * Marcar pedido como en proceso (Vendedor/Admin)
+ * @deprecated Esta función está deprecada. Los pedidos ahora se crean directamente en EN_PROCESO al pagar.
+ * Se mantiene solo para compatibilidad con pedidos antiguos en estado BORRADOR (legacy).
  */
 export const marcarComoEnProceso = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -1575,24 +1580,28 @@ export const marcarComoEnProceso = async (req: Request, res: Response): Promise<
       return;
     }
 
-    // Verificar que el pedido está en estado EN_PROCESO (ya no necesario, pero mantener por compatibilidad)
-    // Esta función ya no se usa porque el estado cambia automáticamente a EN_PROCESO al pagar
-    if (pedido.estado !== 'EN_PROCESO' && pedido.estado !== 'BORRADOR') {
-      res.status(400).json({
-        success: false,
-        message: `Solo se pueden marcar como en proceso pedidos en estado BORRADOR. Estado actual: ${pedido.estado}`
+    // Esta función está deprecada - los pedidos ahora se crean directamente en EN_PROCESO al pagar
+    // Solo mantener para compatibilidad con pedidos antiguos en BORRADOR (legacy)
+    // Si el pedido ya está en EN_PROCESO, no hacer nada
+    if (pedido.estado === 'EN_PROCESO') {
+      res.json({
+        success: true,
+        message: 'El pedido ya está en proceso',
+        data: pedido
       });
       return;
     }
-    
-    // Si está en BORRADOR, cambiar a EN_PROCESO
-    if (pedido.estado === 'BORRADOR') {
-      await pedido.update({
-        estado: 'EN_PROCESO'
+
+    // Solo permitir cambiar de BORRADOR a EN_PROCESO (para pedidos legacy)
+    if (pedido.estado !== 'BORRADOR') {
+      res.status(400).json({
+        success: false,
+        message: `No se puede cambiar el estado del pedido. Estado actual: ${pedido.estado}. Los pedidos ahora se crean directamente en EN_PROCESO al pagar.`
       });
+      return;
     }
 
-    // Cambiar estado a EN_PROCESO
+    // Cambiar estado de BORRADOR a EN_PROCESO (solo para pedidos legacy)
     await pedido.update({
       estado: 'EN_PROCESO'
     });
@@ -1803,6 +1812,16 @@ export const marcarComoEntregado = async (req: Request, res: Response): Promise<
         message: 'Este pedido ya tiene una venta asociada'
       });
       return;
+    }
+
+    // Verificar que el pedido tenga información de pago válida (excepto para pedidos desde WhatsApp con método PENDIENTE)
+    if (!pedido.metodo_pago || (pedido.metodo_pago === 'PENDIENTE' && pedido.total > 0)) {
+      console.warn('marcarComoEntregado - Pedido sin información de pago válida:', {
+        pedido_id: pedido.id,
+        metodo_pago: pedido.metodo_pago,
+        total: pedido.total
+      });
+      // No bloquear, pero registrar advertencia - algunos pedidos desde WhatsApp pueden tener método PENDIENTE
     }
 
     // Generar número de factura para la venta
@@ -2262,9 +2281,16 @@ export const crearPedidoWhatsApp = async (req: Request, res: Response): Promise<
     const impuesto = subtotal * 0.18; // IGV 18%
     const total = subtotal + impuesto;
 
+    // Obtener información de pago del request (puede venir desde WhatsApp)
+    const { metodo_pago, comprobante_pago } = req.body;
+    
+    // Para pedidos desde WhatsApp, si no se proporciona método de pago, usar 'PENDIENTE'
+    // pero el pedido se crea en EN_PROCESO para mantener consistencia con el flujo
+    const metodoPagoFinal = metodo_pago ? metodo_pago.toUpperCase() : 'PENDIENTE';
+    const estadoInicial = 'EN_PROCESO'; // Crear directamente en EN_PROCESO (consistente con el nuevo flujo)
+
     // Crear pedido (sin usuario_id ya que viene de WhatsApp)
     const numeroPedido = await generarNumeroPedido();
-    const estadoInicial = 'BORRADOR'; // Todos los pedidos se crean como BORRADOR
 
     const pedido = await Pedido.create({
       cliente_id: cliente_id,
@@ -2277,7 +2303,10 @@ export const crearPedidoWhatsApp = async (req: Request, res: Response): Promise<
       impuesto,
       total,
       observaciones: observaciones || `Pedido desde WhatsApp - ${telefono || 'N/A'}`,
-      fecha_pedido: new Date()
+      fecha_pedido: new Date(),
+      metodo_pago: metodoPagoFinal,
+      fecha_pago: metodo_pago ? new Date() : undefined, // Solo fecha_pago si hay método de pago
+      comprobante_pago: comprobante_pago || undefined
     }, { transaction });
 
     // Crear detalles del pedido
@@ -2423,6 +2452,8 @@ export const crearPedidoVacio = async (req: Request, res: Response): Promise<voi
     const numeroPedido = await generarNumeroPedido();
 
     // Crear pedido vacío con estado EN_PROCESO
+    // Nota: Los pedidos vacíos desde WhatsApp se crean en EN_PROCESO pero sin información de pago
+    // El pago se registrará cuando se agreguen productos y se complete el pedido
     const pedido = await Pedido.create({
       cliente_id: cliente_id,
       usuario_id: null, // Pedido desde WhatsApp
@@ -2434,7 +2465,10 @@ export const crearPedidoVacio = async (req: Request, res: Response): Promise<voi
       impuesto: 0,
       total: 0,
       observaciones: `Pedido en proceso desde WhatsApp - ${telefono || 'N/A'}`,
-      fecha_pedido: new Date()
+      fecha_pedido: new Date(),
+      metodo_pago: 'PENDIENTE', // Se actualizará cuando se complete el pago
+      fecha_pago: undefined,
+      comprobante_pago: undefined
     }, { transaction });
 
     await transaction.commit();
