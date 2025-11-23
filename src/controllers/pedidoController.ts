@@ -401,13 +401,35 @@ export const crearPedidoYpagar = async (req: Request, res: Response): Promise<vo
     const detallesValidados = [];
 
     for (const item of detalles) {
-      const producto = await Producto.findByPk(item.producto_id, { transaction });
+      // Validar cantidad - debe ser un número entero positivo
+      const cantidad = Number(item.cantidad);
+      if (!Number.isInteger(cantidad) || cantidad <= 0 || !isFinite(cantidad)) {
+        await transaction.rollback();
+        res.status(400).json({
+          success: false,
+          message: `La cantidad debe ser un número entero positivo. Valor recibido: ${item.cantidad}`
+        });
+        return;
+      }
+
+      // Validar producto_id
+      const productoId = Number(item.producto_id);
+      if (!Number.isInteger(productoId) || productoId <= 0 || !isFinite(productoId)) {
+        await transaction.rollback();
+        res.status(400).json({
+          success: false,
+          message: `El ID del producto debe ser un número entero positivo. Valor recibido: ${item.producto_id}`
+        });
+        return;
+      }
+
+      const producto = await Producto.findByPk(productoId, { transaction });
       
       if (!producto) {
         await transaction.rollback();
         res.status(404).json({
           success: false,
-          message: `Producto con ID ${item.producto_id} no encontrado`
+          message: `Producto con ID ${productoId} no encontrado`
         });
         return;
       }
@@ -421,24 +443,32 @@ export const crearPedidoYpagar = async (req: Request, res: Response): Promise<vo
         return;
       }
 
-      if (producto.stock_actual < item.cantidad) {
+      if (producto.stock_actual < cantidad) {
         await transaction.rollback();
         res.status(400).json({
           success: false,
-          message: `Stock insuficiente para ${producto.nombre}. Disponible: ${producto.stock_actual}`
+          message: `Stock insuficiente para ${producto.nombre}. Disponible: ${producto.stock_actual}, solicitado: ${cantidad}`
         });
         return;
       }
 
       const precioUnitario = producto.precio_venta;
-      const descuento = item.descuento || 0;
-      const subtotalProducto = (precioUnitario * item.cantidad) - descuento;
+      const descuento = Number(item.descuento) || 0;
+      if (descuento < 0 || !isFinite(descuento)) {
+        await transaction.rollback();
+        res.status(400).json({
+          success: false,
+          message: `El descuento debe ser un número positivo o cero. Valor recibido: ${item.descuento}`
+        });
+        return;
+      }
+      const subtotalProducto = (precioUnitario * cantidad) - descuento;
       
       subtotal += subtotalProducto;
 
       detallesValidados.push({
-        producto_id: producto.id,
-        cantidad: item.cantidad,
+        producto_id: productoId,
+        cantidad: cantidad,
         precio_unitario: precioUnitario,
         descuento,
         subtotal: subtotalProducto
@@ -2256,13 +2286,35 @@ export const crearPedidoWhatsApp = async (req: Request, res: Response): Promise<
     const detallesValidados = [];
 
     for (const item of detalles) {
-      const producto = await Producto.findByPk(item.producto_id, { transaction });
+      // Validar cantidad - debe ser un número entero positivo
+      const cantidad = Number(item.cantidad);
+      if (!Number.isInteger(cantidad) || cantidad <= 0 || !isFinite(cantidad)) {
+        await transaction.rollback();
+        res.status(400).json({
+          success: false,
+          message: `La cantidad debe ser un número entero positivo. Valor recibido: ${item.cantidad}`
+        });
+        return;
+      }
+
+      // Validar producto_id
+      const productoId = Number(item.producto_id);
+      if (!Number.isInteger(productoId) || productoId <= 0 || !isFinite(productoId)) {
+        await transaction.rollback();
+        res.status(400).json({
+          success: false,
+          message: `El ID del producto debe ser un número entero positivo. Valor recibido: ${item.producto_id}`
+        });
+        return;
+      }
+
+      const producto = await Producto.findByPk(productoId, { transaction });
       
       if (!producto) {
         await transaction.rollback();
         res.status(404).json({
           success: false,
-          message: `Producto con ID ${item.producto_id} no encontrado`
+          message: `Producto con ID ${productoId} no encontrado`
         });
         return;
       }
@@ -2276,24 +2328,32 @@ export const crearPedidoWhatsApp = async (req: Request, res: Response): Promise<
         return;
       }
 
-      if (producto.stock_actual < item.cantidad) {
+      if (producto.stock_actual < cantidad) {
         await transaction.rollback();
         res.status(400).json({
           success: false,
-          message: `Stock insuficiente para ${producto.nombre}. Disponible: ${producto.stock_actual}`
+          message: `Stock insuficiente para ${producto.nombre}. Disponible: ${producto.stock_actual}, solicitado: ${cantidad}`
         });
         return;
       }
 
       const precioUnitario = producto.precio_venta;
-      const descuento = item.descuento || 0;
-      const subtotalProducto = (precioUnitario * item.cantidad) - descuento;
+      const descuento = Number(item.descuento) || 0;
+      if (descuento < 0 || !isFinite(descuento)) {
+        await transaction.rollback();
+        res.status(400).json({
+          success: false,
+          message: `El descuento debe ser un número positivo o cero. Valor recibido: ${item.descuento}`
+        });
+        return;
+      }
+      const subtotalProducto = (precioUnitario * cantidad) - descuento;
       
       subtotal += subtotalProducto;
 
       detallesValidados.push({
-        producto_id: producto.id,
-        cantidad: item.cantidad,
+        producto_id: productoId,
+        cantidad: cantidad,
         precio_unitario: precioUnitario,
         descuento,
         subtotal: subtotalProducto
