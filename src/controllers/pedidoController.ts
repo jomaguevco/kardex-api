@@ -436,7 +436,7 @@ export const crearPedidoYpagar = async (req: Request, res: Response): Promise<vo
       fecha_pedido: new Date(),
       metodo_pago: metodo_pago.toUpperCase(),
       fecha_pago: new Date(),
-      comprobante_pago: comprobante_pago || null
+      comprobante_pago: comprobante_pago || undefined
     }, { transaction });
 
     console.log('crearPedidoYpagar - Pedido creado con ID:', pedido.id);
