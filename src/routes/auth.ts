@@ -7,7 +7,8 @@ import {
   resetPassword, 
   changePassword, 
   actualizarPerfil, 
-  uploadFotoPerfil, 
+  uploadFotoPerfil,
+  eliminarFotoPerfil, 
   actualizarPreferencias,
   registerCliente,
   getPermissions
@@ -111,6 +112,7 @@ router.post('/upload-foto', authenticateToken, upload.single('foto'), (req, res,
   }
   next();
 }, uploadFotoPerfil);
+router.delete('/eliminar-foto', authenticateToken, eliminarFotoPerfil);
 router.put('/preferencias', authenticateToken, validate(actualizarPreferenciasSchema), actualizarPreferencias);
 
 // Registro público de cliente

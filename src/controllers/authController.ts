@@ -473,6 +473,71 @@ export const uploadFotoPerfil = async (req: Request, res: Response): Promise<voi
   }
 };
 
+export const eliminarFotoPerfil = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const usuarioId = (req as any).user?.id;
+    if (!usuarioId) {
+      console.warn('eliminarFotoPerfil: Intento de eliminar foto sin autenticación');
+      res.status(401).json({
+        success: false,
+        message: 'No autenticado'
+      });
+      return;
+    }
+
+    const usuario = await Usuario.findByPk(usuarioId);
+    if (!usuario) {
+      console.error('eliminarFotoPerfil: Usuario no encontrado', { usuarioId });
+      res.status(404).json({
+        success: false,
+        message: 'Usuario no encontrado'
+      });
+      return;
+    }
+
+    // Si hay una foto anterior, intentar eliminarla del sistema de archivos
+    if (usuario.foto_perfil) {
+      const fs = require('fs');
+      const path = require('path');
+      const fotoPath = path.join(__dirname, '../../uploads', usuario.foto_perfil.replace('/uploads/', ''));
+      
+      try {
+        if (fs.existsSync(fotoPath)) {
+          fs.unlinkSync(fotoPath);
+          console.log('eliminarFotoPerfil: Archivo eliminado del sistema de archivos', { fotoPath });
+        }
+      } catch (fileError) {
+        console.warn('eliminarFotoPerfil: Error al eliminar archivo físico (continuando)', fileError);
+        // Continuar aunque falle la eliminación del archivo
+      }
+    }
+
+    // Actualizar usuario para eliminar la referencia a la foto
+    await usuario.update({ foto_perfil: undefined as any });
+
+    console.log('eliminarFotoPerfil: Foto eliminada exitosamente', { usuarioId });
+
+    res.json({
+      success: true,
+      message: 'Foto de perfil eliminada exitosamente',
+      data: {
+        foto_perfil: null
+      }
+    });
+  } catch (error: any) {
+    console.error('eliminarFotoPerfil: Error al eliminar foto de perfil', {
+      error: error?.message,
+      stack: error?.stack,
+      name: error?.name,
+      usuarioId: (req as any).user?.id
+    });
+    res.status(500).json({
+      success: false,
+      message: error?.message || 'Error interno del servidor al eliminar la foto'
+    });
+  }
+};
+
 export const actualizarPreferencias = async (req: Request, res: Response): Promise<void> => {
   try {
     const usuarioId = (req as any).user?.id;
