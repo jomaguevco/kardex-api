@@ -855,27 +855,9 @@ export const rechazarPedido = async (req: Request, res: Response): Promise<void>
     }
 
     const pedido = await Pedido.findByPk(id, {
-      attributes: [
-        'id',
-        'cliente_id',
-        'usuario_id',
-        'numero_pedido',
-        'estado',
-        'tipo_pedido',
-        'subtotal',
-        'descuento',
-        'impuesto',
-        'total',
-        'observaciones',
-        'fecha_pedido',
-        'aprobado_por',
-        'fecha_aprobacion',
-        'venta_id',
-        'motivo_rechazo',
-        'fecha_creacion',
-        'fecha_actualizacion'
-        // Excluimos metodo_pago, fecha_pago, comprobante_pago, fecha_envio si no existen en BD
-      ],
+      attributes: {
+        exclude: ['metodo_pago', 'fecha_pago', 'comprobante_pago', 'fecha_envio']
+      },
       include: [
         {
           model: DetallePedido,
