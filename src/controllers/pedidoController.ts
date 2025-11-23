@@ -36,8 +36,20 @@ const generarNumeroPedido = async (): Promise<string> => {
 
 /**
  * Crear un nuevo pedido (Cliente)
+ * @deprecated Esta función está deprecada. Use crearPedidoYpagar en su lugar.
+ * Los pedidos ahora deben crearse y pagarse inmediatamente.
  */
 export const crearPedido = async (req: Request, res: Response): Promise<void> => {
+  // Esta función está deprecada - redirigir a crearPedidoYpagar
+  res.status(410).json({
+    success: false,
+    message: 'Este endpoint está deprecado. Por favor, use POST /api/pedidos/crear-y-pagar para crear pedidos. Los pedidos ahora deben pagarse inmediatamente al crearlos.',
+    deprecated: true,
+    newEndpoint: '/api/pedidos/crear-y-pagar'
+  });
+  return;
+  
+  /* CÓDIGO DEPRECADO - NO SE EJECUTA
   const transaction = await sequelize.transaction();
   
   try {
@@ -262,6 +274,7 @@ export const crearPedido = async (req: Request, res: Response): Promise<void> =>
       error: error instanceof Error ? error.message : 'Error desconocido'
     });
   }
+  */
 };
 
 /**
@@ -644,9 +657,13 @@ export const getPedidosPendientes = async (req: Request, res: Response): Promise
           'fecha_aprobacion',
           'venta_id',
           'motivo_rechazo',
+          'metodo_pago',
+          'fecha_pago',
+          'comprobante_pago',
+          'fecha_envio',
+          'actualizaciones_envio',
           'fecha_creacion',
           'fecha_actualizacion'
-          // Excluimos metodo_pago, fecha_pago, comprobante_pago, fecha_envio si no existen en BD
         ],
         raw: false // Mantener instancias de Sequelize para poder usar toJSON()
       });
