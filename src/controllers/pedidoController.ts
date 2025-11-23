@@ -2186,11 +2186,22 @@ export const crearPedidoWhatsApp = async (req: Request, res: Response): Promise<
   const transaction = await sequelize.transaction();
   
   try {
-    // Verificar token especial para chatbot
+    // Verificar token especial para chatbot (OBLIGATORIO)
     const chatToken = req.headers['x-chatbot-token'] || req.body.token;
     const expectedToken = process.env.CHATBOT_API_TOKEN;
 
-    if (expectedToken && chatToken !== expectedToken) {
+    // El token es obligatorio - si no está configurado, rechazar todas las peticiones
+    if (!expectedToken) {
+      await transaction.rollback();
+      console.error('CHATBOT_API_TOKEN no está configurado en variables de entorno');
+      res.status(500).json({
+        success: false,
+        message: 'Configuración de seguridad no disponible. Contacte al administrador.'
+      });
+      return;
+    }
+
+    if (!chatToken || chatToken !== expectedToken) {
       await transaction.rollback();
       res.status(401).json({
         success: false,
@@ -2424,11 +2435,22 @@ export const crearPedidoVacio = async (req: Request, res: Response): Promise<voi
   const transaction = await sequelize.transaction();
   
   try {
-    // Verificar token especial para chatbot
+    // Verificar token especial para chatbot (OBLIGATORIO)
     const chatToken = req.headers['x-chatbot-token'] || req.body.token;
     const expectedToken = process.env.CHATBOT_API_TOKEN;
 
-    if (expectedToken && chatToken !== expectedToken) {
+    // El token es obligatorio - si no está configurado, rechazar todas las peticiones
+    if (!expectedToken) {
+      await transaction.rollback();
+      console.error('CHATBOT_API_TOKEN no está configurado en variables de entorno');
+      res.status(500).json({
+        success: false,
+        message: 'Configuración de seguridad no disponible. Contacte al administrador.'
+      });
+      return;
+    }
+
+    if (!chatToken || chatToken !== expectedToken) {
       await transaction.rollback();
       res.status(401).json({
         success: false,
@@ -2512,11 +2534,22 @@ export const agregarProductoAPedido = async (req: Request, res: Response): Promi
   const transaction = await sequelize.transaction();
   
   try {
-    // Verificar token especial para chatbot
+    // Verificar token especial para chatbot (OBLIGATORIO)
     const chatToken = req.headers['x-chatbot-token'] || req.body.token;
     const expectedToken = process.env.CHATBOT_API_TOKEN;
 
-    if (expectedToken && chatToken !== expectedToken) {
+    // El token es obligatorio - si no está configurado, rechazar todas las peticiones
+    if (!expectedToken) {
+      await transaction.rollback();
+      console.error('CHATBOT_API_TOKEN no está configurado en variables de entorno');
+      res.status(500).json({
+        success: false,
+        message: 'Configuración de seguridad no disponible. Contacte al administrador.'
+      });
+      return;
+    }
+
+    if (!chatToken || chatToken !== expectedToken) {
       await transaction.rollback();
       res.status(401).json({
         success: false,
@@ -2718,11 +2751,22 @@ export const eliminarProductoDePedido = async (req: Request, res: Response): Pro
   const transaction = await sequelize.transaction();
   
   try {
-    // Verificar token especial para chatbot
+    // Verificar token especial para chatbot (OBLIGATORIO)
     const chatToken = req.headers['x-chatbot-token'] || req.body.token;
     const expectedToken = process.env.CHATBOT_API_TOKEN;
 
-    if (expectedToken && chatToken !== expectedToken) {
+    // El token es obligatorio - si no está configurado, rechazar todas las peticiones
+    if (!expectedToken) {
+      await transaction.rollback();
+      console.error('CHATBOT_API_TOKEN no está configurado en variables de entorno');
+      res.status(500).json({
+        success: false,
+        message: 'Configuración de seguridad no disponible. Contacte al administrador.'
+      });
+      return;
+    }
+
+    if (!chatToken || chatToken !== expectedToken) {
       await transaction.rollback();
       res.status(401).json({
         success: false,
@@ -2817,11 +2861,21 @@ export const eliminarProductoDePedido = async (req: Request, res: Response): Pro
  */
 export const getPedidoEnProceso = async (req: Request, res: Response): Promise<void> => {
   try {
-    // Verificar token especial para chatbot
+    // Verificar token especial para chatbot (OBLIGATORIO)
     const chatToken = req.headers['x-chatbot-token'] || req.params.token || req.query.token;
     const expectedToken = process.env.CHATBOT_API_TOKEN;
 
-    if (expectedToken && chatToken !== expectedToken) {
+    // El token es obligatorio - si no está configurado, rechazar todas las peticiones
+    if (!expectedToken) {
+      console.error('CHATBOT_API_TOKEN no está configurado en variables de entorno');
+      res.status(500).json({
+        success: false,
+        message: 'Configuración de seguridad no disponible. Contacte al administrador.'
+      });
+      return;
+    }
+
+    if (!chatToken || chatToken !== expectedToken) {
       res.status(401).json({
         success: false,
         message: 'Token inválido para chatbot'
@@ -2906,11 +2960,22 @@ export const cancelarPedidoEnProceso = async (req: Request, res: Response): Prom
   const transaction = await sequelize.transaction();
   
   try {
-    // Verificar token especial para chatbot
+    // Verificar token especial para chatbot (OBLIGATORIO)
     const chatToken = req.headers['x-chatbot-token'] || req.body.token;
     const expectedToken = process.env.CHATBOT_API_TOKEN;
 
-    if (expectedToken && chatToken !== expectedToken) {
+    // El token es obligatorio - si no está configurado, rechazar todas las peticiones
+    if (!expectedToken) {
+      await transaction.rollback();
+      console.error('CHATBOT_API_TOKEN no está configurado en variables de entorno');
+      res.status(500).json({
+        success: false,
+        message: 'Configuración de seguridad no disponible. Contacte al administrador.'
+      });
+      return;
+    }
+
+    if (!chatToken || chatToken !== expectedToken) {
       await transaction.rollback();
       res.status(401).json({
         success: false,
