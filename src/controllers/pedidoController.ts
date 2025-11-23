@@ -351,6 +351,17 @@ export const crearPedidoYpagar = async (req: Request, res: Response): Promise<vo
       return;
     }
 
+    // Validar que métodos que requieren comprobante lo tengan
+    const metodosQueRequierenComprobante = ['YAPE', 'PLIN', 'TRANSFERENCIA'];
+    if (metodosQueRequierenComprobante.includes(metodo_pago.toUpperCase()) && !comprobante_pago) {
+      await transaction.rollback();
+      res.status(400).json({
+        success: false,
+        message: `El método de pago ${metodo_pago.toUpperCase()} requiere un comprobante de pago`
+      });
+      return;
+    }
+
     // Validaciones
     if (!detalles || !Array.isArray(detalles) || detalles.length === 0) {
       await transaction.rollback();
