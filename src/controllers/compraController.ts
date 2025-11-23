@@ -470,7 +470,7 @@ export const getEstadisticasCompras = async (req: Request, res: Response): Promi
         'fecha_compra',
         'total',
         'subtotal',
-        'descuento_monto'
+        'descuento'
       ]
     });
 
