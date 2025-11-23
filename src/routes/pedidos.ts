@@ -11,12 +11,15 @@ import {
   cancelarPedidoEnProceso,
   getPedidosPendientes,
   getMisPedidos,
-  aprobarPedido,
-  rechazarPedido,
   uploadComprobante,
   marcarComoPagado,
   procesarEnvio,
-  getDetallePedido
+  getDetallePedido,
+  marcarComoEnProceso,
+  marcarComoEnCamino,
+  marcarComoEntregado,
+  agregarActualizacionEnvio,
+  anularPedido
 } from '../controllers/pedidoController';
 import { uploadComprobante as uploadComprobanteMiddleware } from '../middleware/upload';
 
@@ -92,19 +95,41 @@ router.get('/pendientes', authenticateToken, requireRole(['VENDEDOR', 'ADMINISTR
  */
 router.get('/:id', authenticateToken, requireRole(['CLIENTE', 'VENDEDOR', 'ADMINISTRADOR']), getDetallePedido);
 
-/**
- * @route   PUT /api/pedidos/:id/aprobar
- * @desc    Aprobar pedido y convertir en venta
- * @access  Private (VENDEDOR, ADMINISTRADOR)
- */
-router.put('/:id/aprobar', authenticateToken, requireRole(['VENDEDOR', 'ADMINISTRADOR']), aprobarPedido);
 
 /**
- * @route   PUT /api/pedidos/:id/rechazar
- * @desc    Rechazar pedido
+ * @route   PUT /api/pedidos/:id/marcar-en-proceso
+ * @desc    Marcar pedido como en proceso (Vendedor/Admin)
  * @access  Private (VENDEDOR, ADMINISTRADOR)
  */
-router.put('/:id/rechazar', authenticateToken, requireRole(['VENDEDOR', 'ADMINISTRADOR']), rechazarPedido);
+router.put('/:id/marcar-en-proceso', authenticateToken, requireRole(['VENDEDOR', 'ADMINISTRADOR']), marcarComoEnProceso);
+
+/**
+ * @route   PUT /api/pedidos/:id/marcar-en-camino
+ * @desc    Marcar pedido como en camino (Vendedor/Admin) - Solo cambia estado, NO crea venta
+ * @access  Private (VENDEDOR, ADMINISTRADOR)
+ */
+router.put('/:id/marcar-en-camino', authenticateToken, requireRole(['VENDEDOR', 'ADMINISTRADOR']), marcarComoEnCamino);
+
+/**
+ * @route   PUT /api/pedidos/:id/marcar-entregado
+ * @desc    Marcar pedido como entregado - Crear venta y descontar stock (Vendedor/Admin)
+ * @access  Private (VENDEDOR, ADMINISTRADOR)
+ */
+router.put('/:id/marcar-entregado', authenticateToken, requireRole(['VENDEDOR', 'ADMINISTRADOR']), marcarComoEntregado);
+
+/**
+ * @route   POST /api/pedidos/:id/actualizacion-envio
+ * @desc    Agregar actualización sobre el envío del pedido (Vendedor/Admin)
+ * @access  Private (VENDEDOR, ADMINISTRADOR)
+ */
+router.post('/:id/actualizacion-envio', authenticateToken, requireRole(['VENDEDOR', 'ADMINISTRADOR']), agregarActualizacionEnvio);
+
+/**
+ * @route   PUT /api/pedidos/:id/anular
+ * @desc    Anular pedido (Vendedor/Admin) - Solo si no está EN_CAMINO
+ * @access  Private (VENDEDOR, ADMINISTRADOR)
+ */
+router.put('/:id/anular', authenticateToken, requireRole(['VENDEDOR', 'ADMINISTRADOR']), anularPedido);
 
 /**
  * @route   POST /api/pedidos/:id/upload-comprobante
@@ -122,7 +147,7 @@ router.post('/:id/marcar-pagado', authenticateToken, requireRole('CLIENTE'), mar
 
 /**
  * @route   POST /api/pedidos/:id/procesar-envio
- * @desc    Procesar envío de pedido - Crear venta y descontar stock
+ * @desc    Procesar envío de pedido - Crear venta y descontar stock (DEPRECATED - usar marcarComoEnviado)
  * @access  Private (VENDEDOR, ADMINISTRADOR)
  */
 router.post('/:id/procesar-envio', authenticateToken, requireRole(['VENDEDOR', 'ADMINISTRADOR']), procesarEnvio);

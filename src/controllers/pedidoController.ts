@@ -139,16 +139,15 @@ export const crearPedido = async (req: Request, res: Response): Promise<void> =>
     const impuesto = subtotal * 0.18; // IGV 18%
     const total = subtotal + impuesto;
 
-    // Crear pedido
+    // Crear pedido - Siempre en estado BORRADOR (cliente puede pagar inmediatamente)
     const numeroPedido = await generarNumeroPedido();
-    const estadoInicial = tipo_pedido === 'COMPRA_DIRECTA' ? 'APROBADO' : 'PENDIENTE';
 
     console.log('crearPedido - Creando pedido:', {
       cliente_id: clienteUsuario.cliente_id,
       usuario_id: usuarioId,
       numero_pedido: numeroPedido,
       tipo_pedido,
-      estado: estadoInicial
+      estado: 'BORRADOR'
     });
 
     const pedido = await Pedido.create({
@@ -156,7 +155,7 @@ export const crearPedido = async (req: Request, res: Response): Promise<void> =>
       usuario_id: usuarioId,
       numero_pedido: numeroPedido,
       tipo_pedido,
-      estado: estadoInicial,
+      estado: 'BORRADOR', // Siempre BORRADOR - cliente puede pagar inmediatamente
       subtotal,
       descuento: 0,
       impuesto,
@@ -175,24 +174,14 @@ export const crearPedido = async (req: Request, res: Response): Promise<void> =>
       }, { transaction });
     }
 
-    // Si es compra directa, procesar inmediatamente
-    if (tipo_pedido === 'COMPRA_DIRECTA') {
-      // TODO: Convertir en venta automáticamente
-      // Por ahora solo marcar como aprobado
-      await pedido.update({
-        aprobado_por: usuarioId,
-        fecha_aprobacion: new Date()
-      }, { transaction });
-    } else {
-      // Notificar a administradores sobre nuevo pedido pendiente
-      await notificacionService.notificarAdministradores(
-        'SISTEMA',
-        '🛒 Nuevo pedido pendiente',
-        `Pedido ${numeroPedido} requiere aprobación por un total de S/. ${total.toFixed(2)}`,
-        pedido.id,
-        'pedido'
-      );
-    }
+    // Notificar a administradores sobre nuevo pedido (opcional - pueden verlo cuando el cliente pague)
+    await notificacionService.notificarAdministradores(
+      'SISTEMA',
+      '🛒 Nuevo pedido creado',
+      `Pedido ${numeroPedido} creado por un total de S/. ${total.toFixed(2)}. El cliente puede pagar inmediatamente.`,
+      pedido.id,
+      'pedido'
+    );
 
     await transaction.commit();
 
@@ -609,9 +598,13 @@ export const getMisPedidos = async (req: Request, res: Response): Promise<void> 
         'fecha_aprobacion',
         'venta_id',
         'motivo_rechazo',
+        'metodo_pago',
+        'fecha_pago',
+        'comprobante_pago',
+        'fecha_envio',
+        'actualizaciones_envio',
         'fecha_creacion',
         'fecha_actualizacion'
-        // Excluimos metodo_pago, fecha_pago, comprobante_pago, fecha_envio si no existen en BD
       ],
       include: [
         {
@@ -693,9 +686,13 @@ export const aprobarPedido = async (req: Request, res: Response): Promise<void> 
         'fecha_aprobacion',
         'venta_id',
         'motivo_rechazo',
+        'metodo_pago',
+        'fecha_pago',
+        'comprobante_pago',
+        'fecha_envio',
+        'actualizaciones_envio',
         'fecha_creacion',
         'fecha_actualizacion'
-        // Excluimos metodo_pago, fecha_pago, comprobante_pago, fecha_envio si no existen en BD
       ],
       include: [
         {
@@ -766,9 +763,13 @@ export const aprobarPedido = async (req: Request, res: Response): Promise<void> 
         'fecha_aprobacion',
         'venta_id',
         'motivo_rechazo',
+        'metodo_pago',
+        'fecha_pago',
+        'comprobante_pago',
+        'fecha_envio',
+        'actualizaciones_envio',
         'fecha_creacion',
         'fecha_actualizacion'
-        // Excluimos metodo_pago, fecha_pago, comprobante_pago, fecha_envio si no existen en BD
       ],
       include: [
         {
@@ -1037,9 +1038,13 @@ export const marcarComoPagado = async (req: Request, res: Response): Promise<voi
         'fecha_aprobacion',
         'venta_id',
         'motivo_rechazo',
+        'metodo_pago',
+        'fecha_pago',
+        'comprobante_pago',
+        'fecha_envio',
+        'actualizaciones_envio',
         'fecha_creacion',
         'fecha_actualizacion'
-        // Excluimos metodo_pago, fecha_pago, comprobante_pago, fecha_envio si no existen en BD
       ],
       include: [
         {
@@ -1082,18 +1087,18 @@ export const marcarComoPagado = async (req: Request, res: Response): Promise<voi
       }
     }
 
-    // Verificar que el pedido está en estado APROBADO
-    if (pedido.estado !== 'APROBADO') {
+    // Verificar que el pedido está en estado BORRADOR (cliente puede pagar inmediatamente)
+    if (pedido.estado !== 'BORRADOR') {
       res.status(400).json({
         success: false,
-        message: `Solo se pueden marcar como pagados pedidos en estado APROBADO. Estado actual: ${pedido.estado}`
+        message: `Solo se pueden marcar como pagados pedidos en estado BORRADOR. Estado actual: ${pedido.estado}`
       });
       return;
     }
 
-    // Actualizar pedido con información de pago
+    // Actualizar pedido con información de pago y cambiar a EN_PROCESO automáticamente
     await pedido.update({
-      estado: 'PAGADO',
+      estado: 'EN_PROCESO', // Cambiar automáticamente a EN_PROCESO después del pago
       metodo_pago: metodo_pago.toUpperCase(),
       fecha_pago: new Date(),
       comprobante_pago: comprobante_pago || null
@@ -1105,22 +1110,22 @@ export const marcarComoPagado = async (req: Request, res: Response): Promise<voi
       metodo_pago: metodo_pago.toUpperCase()
     });
 
-    // Notificar a administradores/vendedores que el pedido fue pagado
+    // Notificar a administradores/vendedores que el pedido fue pagado y está en proceso
     await notificacionService.notificarAdministradores(
       'SISTEMA',
-      '💰 Pedido pagado',
-      `El pedido ${pedido.numero_pedido} ha sido pagado por ${pedido.cliente?.nombre || 'Cliente'} usando ${metodo_pago.toUpperCase()}`,
+      '💰 Pedido pagado - En proceso',
+      `El pedido ${pedido.numero_pedido} ha sido pagado por ${pedido.cliente?.nombre || 'Cliente'} usando ${metodo_pago.toUpperCase()}. El pedido está en proceso.`,
       pedido.id,
       'pedido'
     );
 
-    // Notificar al cliente que el pago fue registrado
+    // Notificar al cliente que el pago fue registrado y el pedido está en proceso
     if (pedido.usuario_id) {
       await notificacionService.crearNotificacion({
         usuario_id: pedido.usuario_id,
         tipo: 'SISTEMA',
         titulo: '✅ Pago registrado',
-        mensaje: `Tu pago para el pedido ${pedido.numero_pedido} ha sido registrado. Esperando procesamiento del envío.`,
+        mensaje: `Tu pago para el pedido ${pedido.numero_pedido} ha sido registrado. El pedido está en proceso de preparación.`,
         referencia_id: pedido.id,
         referencia_tipo: 'pedido'
       });
@@ -1182,9 +1187,13 @@ export const procesarEnvio = async (req: Request, res: Response): Promise<void> 
         'fecha_aprobacion',
         'venta_id',
         'motivo_rechazo',
+        'metodo_pago',
+        'fecha_pago',
+        'comprobante_pago',
+        'fecha_envio',
+        'actualizaciones_envio',
         'fecha_creacion',
         'fecha_actualizacion'
-        // Excluimos metodo_pago, fecha_pago, comprobante_pago, fecha_envio si no existen en BD
       ],
       include: [
         {
@@ -1222,12 +1231,12 @@ export const procesarEnvio = async (req: Request, res: Response): Promise<void> 
       detalles_count: pedido.detalles?.length || 0
     });
 
-    // Verificar que el pedido está en estado PAGADO
-    if (pedido.estado !== 'PAGADO') {
+    // Verificar que el pedido está en estado EN_PROCESO o EN_CAMINO
+    if (pedido.estado !== 'EN_PROCESO' && pedido.estado !== 'EN_CAMINO') {
       await transaction.rollback();
       res.status(400).json({
         success: false,
-        message: `Solo se pueden procesar envíos de pedidos en estado PAGADO. Estado actual: ${pedido.estado}`
+        message: `Solo se pueden procesar envíos de pedidos en estado EN_PROCESO o EN_CAMINO. Estado actual: ${pedido.estado}`
       });
       return;
     }
@@ -1329,10 +1338,9 @@ export const procesarEnvio = async (req: Request, res: Response): Promise<void> 
       }
     }
 
-    // Actualizar estado del pedido: PROCESADO para admin, EN_CAMINO para cliente
-    // Usamos fecha_envio para indicar que está en camino
+    // Actualizar estado del pedido a ENTREGADO
     await pedido.update({
-      estado: 'PROCESADO',
+      estado: 'ENTREGADO',
       fecha_envio: new Date(),
       venta_id: venta.id
     }, { transaction });
@@ -1405,9 +1413,13 @@ export const getDetallePedido = async (req: Request, res: Response): Promise<voi
         'fecha_aprobacion',
         'venta_id',
         'motivo_rechazo',
+        'metodo_pago',
+        'fecha_pago',
+        'comprobante_pago',
+        'fecha_envio',
+        'actualizaciones_envio',
         'fecha_creacion',
         'fecha_actualizacion'
-        // Excluimos metodo_pago, fecha_pago, comprobante_pago, fecha_envio si no existen en BD
       ],
       include: [
         {
@@ -1472,6 +1484,622 @@ export const getDetallePedido = async (req: Request, res: Response): Promise<voi
     res.status(500).json({
       success: false,
       message: 'Error al obtener detalle del pedido',
+      error: error instanceof Error ? error.message : 'Error desconocido'
+    });
+  }
+};
+
+/**
+ * Marcar pedido como en proceso (Vendedor/Admin)
+ */
+export const marcarComoEnProceso = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const usuarioId: number | undefined = (req as any).user?.id;
+
+    if (!usuarioId) {
+      res.status(401).json({
+        success: false,
+        message: 'No autenticado'
+      });
+      return;
+    }
+
+    const pedido = await Pedido.findByPk(id, {
+      attributes: [
+        'id',
+        'cliente_id',
+        'usuario_id',
+        'numero_pedido',
+        'estado',
+        'tipo_pedido',
+        'subtotal',
+        'descuento',
+        'impuesto',
+        'total',
+        'observaciones',
+        'fecha_pedido',
+        'aprobado_por',
+        'fecha_aprobacion',
+        'venta_id',
+        'motivo_rechazo',
+        'fecha_creacion',
+        'fecha_actualizacion'
+      ],
+      include: [
+        {
+          model: Cliente,
+          as: 'cliente'
+        }
+      ]
+    });
+
+    if (!pedido) {
+      res.status(404).json({
+        success: false,
+        message: 'Pedido no encontrado'
+      });
+      return;
+    }
+
+    // Verificar que el pedido está en estado EN_PROCESO (ya no necesario, pero mantener por compatibilidad)
+    // Esta función ya no se usa porque el estado cambia automáticamente a EN_PROCESO al pagar
+    if (pedido.estado !== 'EN_PROCESO' && pedido.estado !== 'BORRADOR') {
+      res.status(400).json({
+        success: false,
+        message: `Solo se pueden marcar como en proceso pedidos en estado BORRADOR. Estado actual: ${pedido.estado}`
+      });
+      return;
+    }
+    
+    // Si está en BORRADOR, cambiar a EN_PROCESO
+    if (pedido.estado === 'BORRADOR') {
+      await pedido.update({
+        estado: 'EN_PROCESO'
+      });
+    }
+
+    // Cambiar estado a EN_PROCESO
+    await pedido.update({
+      estado: 'EN_PROCESO'
+    });
+
+    // Notificar al cliente
+    if (pedido.usuario_id) {
+      await notificacionService.crearNotificacion({
+        usuario_id: pedido.usuario_id,
+        tipo: 'SISTEMA',
+        titulo: '📦 Pedido en preparación',
+        mensaje: `Tu pedido ${pedido.numero_pedido} está siendo preparado.`,
+        referencia_id: pedido.id,
+        referencia_tipo: 'pedido'
+      });
+    }
+
+    res.json({
+      success: true,
+      message: 'Pedido marcado como en proceso correctamente',
+      data: pedido
+    });
+  } catch (error) {
+    console.error('Error al marcar pedido como en proceso:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error al marcar pedido como en proceso',
+      error: error instanceof Error ? error.message : 'Error desconocido'
+    });
+  }
+};
+
+/**
+ * Marcar pedido como en camino (Vendedor/Admin)
+ * Solo cambia el estado a EN_CAMINO, NO crea venta ni descuenta stock
+ */
+export const marcarComoEnCamino = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const usuarioId: number | undefined = (req as any).user?.id;
+
+    if (!usuarioId) {
+      res.status(401).json({
+        success: false,
+        message: 'No autenticado'
+      });
+      return;
+    }
+
+    const pedido = await Pedido.findByPk(id, {
+      attributes: [
+        'id',
+        'cliente_id',
+        'usuario_id',
+        'numero_pedido',
+        'estado',
+        'tipo_pedido',
+        'subtotal',
+        'descuento',
+        'impuesto',
+        'total',
+        'observaciones',
+        'fecha_pedido',
+        'venta_id',
+        'fecha_creacion',
+        'fecha_actualizacion'
+      ],
+      include: [
+        {
+          model: Cliente,
+          as: 'cliente'
+        }
+      ]
+    });
+
+    if (!pedido) {
+      res.status(404).json({
+        success: false,
+        message: 'Pedido no encontrado'
+      });
+      return;
+    }
+
+    // Verificar que el pedido está en estado EN_PROCESO
+    if (pedido.estado !== 'EN_PROCESO') {
+      res.status(400).json({
+        success: false,
+        message: `Solo se pueden marcar como en camino pedidos en estado EN_PROCESO. Estado actual: ${pedido.estado}`
+      });
+      return;
+    }
+
+    // Actualizar estado del pedido a EN_CAMINO
+    await pedido.update({
+      estado: 'EN_CAMINO',
+      fecha_envio: new Date()
+    });
+
+    // Notificar al cliente que su pedido está en camino
+    if (pedido.usuario_id) {
+      await notificacionService.crearNotificacion({
+        usuario_id: pedido.usuario_id,
+        tipo: 'SISTEMA',
+        titulo: '🚚 Pedido en camino',
+        mensaje: `Tu pedido ${pedido.numero_pedido} ha sido enviado y está en camino.`,
+        referencia_id: pedido.id,
+        referencia_tipo: 'pedido'
+      });
+    }
+
+    res.json({
+      success: true,
+      message: 'Pedido marcado como en camino correctamente',
+      data: pedido
+    });
+  } catch (error) {
+    console.error('Error al marcar pedido como en camino:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error al marcar pedido como en camino',
+      error: error instanceof Error ? error.message : 'Error desconocido'
+    });
+  }
+};
+
+/**
+ * Marcar pedido como entregado - Crear venta y descontar stock (Vendedor/Admin)
+ * Solo se puede marcar como entregado si está EN_CAMINO
+ */
+export const marcarComoEntregado = async (req: Request, res: Response): Promise<void> => {
+  const transaction = await sequelize.transaction();
+  
+  try {
+    const { id } = req.params;
+    const usuarioProcesadorId: number | undefined = (req as any).user?.id;
+
+    if (!usuarioProcesadorId) {
+      await transaction.rollback();
+      res.status(401).json({
+        success: false,
+        message: 'No autenticado'
+      });
+      return;
+    }
+
+    const usuarioId: number = usuarioProcesadorId;
+
+    const pedido = await Pedido.findByPk(id, {
+      attributes: [
+        'id',
+        'cliente_id',
+        'usuario_id',
+        'numero_pedido',
+        'estado',
+        'tipo_pedido',
+        'subtotal',
+        'descuento',
+        'impuesto',
+        'total',
+        'observaciones',
+        'fecha_pedido',
+        'venta_id',
+        'fecha_creacion',
+        'fecha_actualizacion'
+      ],
+      include: [
+        {
+          model: DetallePedido,
+          as: 'detalles',
+          include: [
+            {
+              model: Producto,
+              as: 'producto'
+            } as any
+          ]
+        },
+        {
+          model: Cliente,
+          as: 'cliente'
+        }
+      ],
+      transaction
+    });
+
+    if (!pedido) {
+      await transaction.rollback();
+      res.status(404).json({
+        success: false,
+        message: 'Pedido no encontrado'
+      });
+      return;
+    }
+
+    // Verificar que el pedido está en estado EN_CAMINO
+    if (pedido.estado !== 'EN_CAMINO') {
+      await transaction.rollback();
+      res.status(400).json({
+        success: false,
+        message: `Solo se pueden marcar como entregados pedidos en estado EN_CAMINO. Estado actual: ${pedido.estado}`
+      });
+      return;
+    }
+
+    // Verificar que no tenga venta ya creada
+    if (pedido.venta_id) {
+      await transaction.rollback();
+      res.status(400).json({
+        success: false,
+        message: 'Este pedido ya tiene una venta asociada'
+      });
+      return;
+    }
+
+    // Generar número de factura para la venta
+    const fecha = new Date();
+    const año = fecha.getFullYear();
+    const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+    
+    const ultimaVenta = await Venta.findOne({
+      where: {
+        numero_factura: {
+          [Op.like]: `F001-${año}${mes}%`
+        }
+      } as any,
+      order: [['id', 'DESC']],
+      transaction
+    });
+
+    let correlativo = 1;
+    if (ultimaVenta && ultimaVenta.numero_factura) {
+      const partes = ultimaVenta.numero_factura.split('-');
+      correlativo = parseInt(partes[2]) + 1;
+    }
+
+    const numeroFactura = `F001-${año}${mes}${String(correlativo).padStart(6, '0')}`;
+
+    // Crear venta a partir del pedido
+    const venta = await Venta.create({
+      cliente_id: pedido.cliente_id,
+      usuario_id: usuarioId,
+      numero_factura: numeroFactura,
+      fecha_venta: new Date(),
+      subtotal: pedido.subtotal,
+      descuento: pedido.descuento,
+      impuestos: pedido.impuesto,
+      total: pedido.total,
+      estado: 'PROCESADA',
+      observaciones: `Generado desde pedido ${pedido.numero_pedido}`
+    }, { transaction });
+
+    // Copiar detalles del pedido a detalles de venta y actualizar stock
+    if (!pedido.detalles || pedido.detalles.length === 0) {
+      throw new Error('El pedido no tiene detalles');
+    }
+
+    for (const detalle of pedido.detalles) {
+      await DetalleVenta.create({
+        venta_id: venta.id,
+        producto_id: detalle.producto_id,
+        cantidad: detalle.cantidad,
+        precio_unitario: detalle.precio_unitario,
+        descuento: detalle.descuento,
+        subtotal: detalle.subtotal
+      }, { transaction });
+
+      // Actualizar stock del producto y crear movimiento KARDEX
+      const producto = await Producto.findByPk(detalle.producto_id, { transaction });
+      if (producto) {
+        const stockAnterior = producto.stock_actual;
+        const nuevoStock = stockAnterior - detalle.cantidad;
+        
+        // Validar stock suficiente
+        if (nuevoStock < 0) {
+          throw new Error(`Stock insuficiente para el producto ${producto.nombre}. Stock disponible: ${stockAnterior}`);
+        }
+        
+        await producto.update({ stock_actual: nuevoStock }, { transaction });
+
+        // Crear movimiento en KARDEX
+        await MovimientoKardex.create({
+          producto_id: producto.id,
+          almacen_id: 1, // Almacén principal por defecto
+          tipo_movimiento: 'SALIDA_VENTA',
+          cantidad: detalle.cantidad,
+          precio_unitario: detalle.precio_unitario,
+          costo_total: detalle.cantidad * producto.costo_promedio,
+          stock_anterior: stockAnterior,
+          stock_nuevo: nuevoStock,
+          documento_referencia: 'VENTA',
+          numero_documento: numeroFactura,
+          fecha_movimiento: new Date(),
+          usuario_id: usuarioId,
+          observaciones: `Venta generada desde pedido ${pedido.numero_pedido}`,
+          estado_movimiento: 'APROBADO'
+        }, { transaction });
+
+        // Verificar stock bajo
+        if (nuevoStock <= producto.stock_minimo) {
+          setTimeout(() => {
+            notificacionService.notificarStockBajo(
+              producto.id,
+              producto.nombre,
+              nuevoStock,
+              usuarioId
+            );
+          }, 100);
+        }
+      }
+    }
+
+    // Actualizar estado del pedido a ENTREGADO y asociar venta
+    await pedido.update({
+      estado: 'ENTREGADO',
+      venta_id: venta.id
+    }, { transaction });
+
+    // Notificar al cliente que su pedido fue entregado
+    if (pedido.usuario_id) {
+      await notificacionService.crearNotificacion({
+        usuario_id: pedido.usuario_id,
+        tipo: 'SISTEMA',
+        titulo: '✅ Pedido entregado',
+        mensaje: `Tu pedido ${pedido.numero_pedido} ha sido entregado. Factura: ${numeroFactura}`,
+        referencia_id: pedido.id,
+        referencia_tipo: 'pedido'
+      });
+    }
+
+    await transaction.commit();
+
+    console.log('marcarComoEntregado - Pedido entregado y venta generada exitosamente:', {
+      pedido_id: pedido.id,
+      venta_id: venta.id,
+      numero_factura: venta.numero_factura
+    });
+
+    res.json({
+      success: true,
+      message: 'Pedido marcado como entregado y venta generada correctamente',
+      data: {
+        pedido,
+        venta
+      }
+    });
+  } catch (error) {
+    await transaction.rollback();
+    console.error('Error al marcar pedido como entregado:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error al marcar pedido como entregado',
+      error: error instanceof Error ? error.message : 'Error desconocido'
+    });
+  }
+};
+
+/**
+ * Agregar actualización sobre el envío del pedido (Vendedor/Admin)
+ */
+export const agregarActualizacionEnvio = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const { actualizacion } = req.body;
+    const usuarioId: number | undefined = (req as any).user?.id;
+
+    if (!usuarioId) {
+      res.status(401).json({
+        success: false,
+        message: 'No autenticado'
+      });
+      return;
+    }
+
+    if (!actualizacion || !actualizacion.trim()) {
+      res.status(400).json({
+        success: false,
+        message: 'Debe proporcionar una actualización'
+      });
+      return;
+    }
+
+    const pedido = await Pedido.findByPk(id, {
+      attributes: [
+        'id',
+        'cliente_id',
+        'usuario_id',
+        'numero_pedido',
+        'estado',
+        'actualizaciones_envio',
+        'fecha_creacion',
+        'fecha_actualizacion'
+      ]
+    });
+
+    if (!pedido) {
+      res.status(404).json({
+        success: false,
+        message: 'Pedido no encontrado'
+      });
+      return;
+    }
+
+    // Agregar la nueva actualización a las existentes
+    const fechaActualizacion = new Date().toLocaleString('es-PE');
+    const actualizacionFormateada = `[${fechaActualizacion}] ${actualizacion.trim()}`;
+    const actualizacionesAnteriores = pedido.actualizaciones_envio || '';
+    const nuevasActualizaciones = actualizacionesAnteriores 
+      ? `${actualizacionesAnteriores}\n\n${actualizacionFormateada}`
+      : actualizacionFormateada;
+
+    await pedido.update({
+      actualizaciones_envio: nuevasActualizaciones
+    });
+
+    // Notificar al cliente
+    if (pedido.usuario_id) {
+      await notificacionService.crearNotificacion({
+        usuario_id: pedido.usuario_id,
+        tipo: 'SISTEMA',
+        titulo: '📦 Actualización de pedido',
+        mensaje: `Nueva actualización sobre tu pedido ${pedido.numero_pedido}: ${actualizacion.trim()}`,
+        referencia_id: pedido.id,
+        referencia_tipo: 'pedido'
+      });
+    }
+
+    res.json({
+      success: true,
+      message: 'Actualización agregada correctamente',
+      data: pedido
+    });
+  } catch (error) {
+    console.error('Error al agregar actualización de envío:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error al agregar actualización de envío',
+      error: error instanceof Error ? error.message : 'Error desconocido'
+    });
+  }
+};
+
+/**
+ * Anular pedido (Vendedor/Admin)
+ * Solo se puede anular si no está EN_CAMINO
+ */
+export const anularPedido = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const { motivo } = req.body;
+    const usuarioId: number | undefined = (req as any).user?.id;
+
+    if (!usuarioId) {
+      res.status(401).json({
+        success: false,
+        message: 'No autenticado'
+      });
+      return;
+    }
+
+    const pedido = await Pedido.findByPk(id, {
+      attributes: [
+        'id',
+        'cliente_id',
+        'usuario_id',
+        'numero_pedido',
+        'estado',
+        'tipo_pedido',
+        'subtotal',
+        'descuento',
+        'impuesto',
+        'total',
+        'observaciones',
+        'fecha_pedido',
+        'aprobado_por',
+        'fecha_aprobacion',
+        'venta_id',
+        'motivo_rechazo',
+        'fecha_creacion',
+        'fecha_actualizacion'
+      ],
+      include: [
+        {
+          model: Cliente,
+          as: 'cliente'
+        }
+      ]
+    });
+
+    if (!pedido) {
+      res.status(404).json({
+        success: false,
+        message: 'Pedido no encontrado'
+      });
+      return;
+    }
+
+    // Verificar que el pedido no esté EN_CAMINO o ENTREGADO
+    if (pedido.estado === 'EN_CAMINO' || pedido.estado === 'ENTREGADO') {
+      res.status(400).json({
+        success: false,
+        message: `No se puede anular un pedido que ya está ${pedido.estado === 'EN_CAMINO' ? 'en camino' : 'entregado'}`
+      });
+      return;
+    }
+
+    // Verificar que el pedido no esté CANCELADO
+    if (pedido.estado === 'CANCELADO') {
+      res.status(400).json({
+        success: false,
+        message: 'El pedido ya está cancelado'
+      });
+      return;
+    }
+
+    // Cambiar estado a CANCELADO
+    await pedido.update({
+      estado: 'CANCELADO',
+      motivo_rechazo: motivo || 'Pedido anulado por el administrador'
+    });
+
+    // Notificar al cliente
+    if (pedido.usuario_id) {
+      await notificacionService.crearNotificacion({
+        usuario_id: pedido.usuario_id,
+        tipo: 'SISTEMA',
+        titulo: '❌ Pedido cancelado',
+        mensaje: `Tu pedido ${pedido.numero_pedido} ha sido cancelado.${motivo ? ` Motivo: ${motivo}` : ''}`,
+        referencia_id: pedido.id,
+        referencia_tipo: 'pedido'
+      });
+    }
+
+    res.json({
+      success: true,
+      message: 'Pedido anulado correctamente',
+      data: pedido
+    });
+  } catch (error) {
+    console.error('Error al anular pedido:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error al anular pedido',
       error: error instanceof Error ? error.message : 'Error desconocido'
     });
   }
@@ -1593,7 +2221,7 @@ export const crearPedidoWhatsApp = async (req: Request, res: Response): Promise<
 
     // Crear pedido (sin usuario_id ya que viene de WhatsApp)
     const numeroPedido = await generarNumeroPedido();
-    const estadoInicial = tipo_pedido === 'COMPRA_DIRECTA' ? 'APROBADO' : 'PENDIENTE';
+    const estadoInicial = 'BORRADOR'; // Todos los pedidos se crean como BORRADOR
 
     const pedido = await Pedido.create({
       cliente_id: cliente_id,
@@ -1663,9 +2291,13 @@ export const crearPedidoWhatsApp = async (req: Request, res: Response): Promise<
         'fecha_aprobacion',
         'venta_id',
         'motivo_rechazo',
+        'metodo_pago',
+        'fecha_pago',
+        'comprobante_pago',
+        'fecha_envio',
+        'actualizaciones_envio',
         'fecha_creacion',
         'fecha_actualizacion'
-        // Excluimos metodo_pago, fecha_pago, comprobante_pago, fecha_envio si no existen en BD
       ],
       include: [
         {
@@ -1953,9 +2585,13 @@ export const agregarProductoAPedido = async (req: Request, res: Response): Promi
         'fecha_aprobacion',
         'venta_id',
         'motivo_rechazo',
+        'metodo_pago',
+        'fecha_pago',
+        'comprobante_pago',
+        'fecha_envio',
+        'actualizaciones_envio',
         'fecha_creacion',
         'fecha_actualizacion'
-        // Excluimos metodo_pago, fecha_pago, comprobante_pago, fecha_envio si no existen en BD
       ],
       include: [
         {
@@ -2125,9 +2761,13 @@ export const getPedidoEnProceso = async (req: Request, res: Response): Promise<v
         'fecha_aprobacion',
         'venta_id',
         'motivo_rechazo',
+        'metodo_pago',
+        'fecha_pago',
+        'comprobante_pago',
+        'fecha_envio',
+        'actualizaciones_envio',
         'fecha_creacion',
         'fecha_actualizacion'
-        // Excluimos metodo_pago, fecha_pago, comprobante_pago, fecha_envio si no existen en BD
       ],
       include: [
         {
