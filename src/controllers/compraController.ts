@@ -444,7 +444,7 @@ export const updateCompra = async (req: Request, res: Response): Promise<void> =
         await MovimientoKardex.create({
           producto_id: producto.id,
           almacen_id: 1,
-          tipo_movimiento: 'SALIDA_ANULACION_COMPRA',
+          tipo_movimiento: 'SALIDA_DEVOLUCION_PROVEEDOR',
           cantidad: -detalle.cantidad,
           precio_unitario: detalle.precio_unitario,
           costo_total: -detalle.cantidad * detalle.precio_unitario,

@@ -33,7 +33,7 @@ export const config = {
       });
       
       // Crear función de validación más robusta
-      return (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => {
+      return (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
         // Permitir requests sin origin (como Postman, curl, etc.)
         if (!origin) {
           return callback(null, true);
@@ -71,7 +71,7 @@ export const config = {
         // Rechazar en producción si no está en la lista
         console.error(`❌ CORS: Origin no permitido: ${normalizedOrigin}`);
         callback(new Error('Not allowed by CORS'));
-      });
+      };
     })()
   },
   
