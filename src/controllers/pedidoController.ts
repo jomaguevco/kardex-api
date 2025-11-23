@@ -811,10 +811,15 @@ export const aprobarPedido = async (req: Request, res: Response): Promise<void> 
       nuevo_estado: 'APROBADO'
     });
 
+    // Serializar el pedido correctamente
+    const pedidoSerializado = pedido.toJSON ? pedido.toJSON() : pedido;
+    
     res.json({
       success: true,
       message: 'Pedido aprobado correctamente. El cliente puede proceder al pago.',
-      data: pedido
+      data: {
+        pedido: pedidoSerializado
+      }
     });
   } catch (error) {
     console.error('Error al aprobar pedido:', error);

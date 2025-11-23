@@ -235,7 +235,8 @@ export const createCompra = async (req: Request, res: Response): Promise<void> =
     const descuentoFinal = descuento || descuentoCalculado;
     const totalFinal = total || subtotalFinal;
 
-    // Crear la compra
+    // Crear la compra con estado PENDIENTE por defecto
+    const estadoFinal = estado || 'PENDIENTE';
     const compra = await Compra.create({
       proveedor_id,
       numero_factura: numeroFactura,
@@ -245,7 +246,7 @@ export const createCompra = async (req: Request, res: Response): Promise<void> =
       descuento: descuentoFinal,
       impuestos: 0, // Impuestos eliminados del sistema
       total: totalFinal,
-      estado: estado || 'PROCESADA',
+      estado: estadoFinal,
       observaciones,
       usuario_id
     }, { transaction });
@@ -276,39 +277,40 @@ export const createCompra = async (req: Request, res: Response): Promise<void> =
 
       detallesCompra.push(detalleCompra);
 
-      // Actualizar stock del producto
-      const nuevoStock = producto.stock_actual + detalle.cantidad;
-      
-      // Calcular nuevo costo promedio
-      const costoTotalAnterior = producto.stock_actual * producto.costo_promedio;
-      const costoTotalNuevo = detalle.cantidad * detalle.precio_unitario;
-      const nuevoCostoPromedio = (costoTotalAnterior + costoTotalNuevo) / nuevoStock;
+      // Solo actualizar stock si el estado es PROCESADA
+      if (estadoFinal === 'PROCESADA') {
+        // Actualizar stock del producto
+        const nuevoStock = producto.stock_actual + detalle.cantidad;
+        
+        // Calcular nuevo costo promedio
+        const costoTotalAnterior = producto.stock_actual * producto.costo_promedio;
+        const costoTotalNuevo = detalle.cantidad * detalle.precio_unitario;
+        const nuevoCostoPromedio = (costoTotalAnterior + costoTotalNuevo) / nuevoStock;
 
-      await producto.update({ 
-        stock_actual: nuevoStock,
-        costo_promedio: nuevoCostoPromedio,
-        precio_compra: detalle.precio_unitario
-      }, { transaction });
+        await producto.update({ 
+          stock_actual: nuevoStock,
+          costo_promedio: nuevoCostoPromedio,
+          precio_compra: detalle.precio_unitario
+        }, { transaction });
 
-      // Crear movimiento en KARDEX
-      // tipo_movimiento_id es opcional y referencia a tipos_movimiento_kardex, no a la compra
-      // No lo incluimos porque es opcional y TypeScript no acepta null
-      await MovimientoKardex.create({
-        producto_id: producto.id,
-        almacen_id: 1, // Almacén principal por defecto
-        tipo_movimiento: 'ENTRADA_COMPRA',
-        cantidad: detalle.cantidad,
-        precio_unitario: detalle.precio_unitario,
-        costo_total: detalle.cantidad * detalle.precio_unitario,
-        stock_anterior: producto.stock_actual,
-        stock_nuevo: nuevoStock,
-        documento_referencia: 'COMPRA',
-        numero_documento: numeroFactura,
-        fecha_movimiento: compra.fecha_compra,
-        usuario_id,
-        observaciones: `Compra ${numeroFactura}`,
-        estado_movimiento: 'APROBADO'
-      }, { transaction });
+        // Crear movimiento en KARDEX
+        await MovimientoKardex.create({
+          producto_id: producto.id,
+          almacen_id: 1, // Almacén principal por defecto
+          tipo_movimiento: 'ENTRADA_COMPRA',
+          cantidad: detalle.cantidad,
+          precio_unitario: detalle.precio_unitario,
+          costo_total: detalle.cantidad * detalle.precio_unitario,
+          stock_anterior: producto.stock_actual - detalle.cantidad,
+          stock_nuevo: nuevoStock,
+          documento_referencia: 'COMPRA',
+          numero_documento: numeroFactura,
+          fecha_movimiento: compra.fecha_compra,
+          usuario_id,
+          observaciones: `Compra ${numeroFactura}`,
+          estado_movimiento: 'APROBADO'
+        }, { transaction });
+      }
     }
 
     await transaction.commit();
@@ -335,19 +337,35 @@ export const createCompra = async (req: Request, res: Response): Promise<void> =
 };
 
 export const updateCompra = async (req: Request, res: Response): Promise<void> => {
+  const transaction: Transaction = await sequelize.transaction();
+  
   try {
     const { id } = req.params;
     const updateData = req.body;
+    const usuario_id = (req as any).user?.id;
 
-    const compra = await Compra.findByPk(id);
+    const compra = await Compra.findByPk(id, {
+      include: [
+        {
+          model: DetalleCompra,
+          as: 'detalles',
+          include: [{ model: Producto, as: 'producto' }]
+        }
+      ],
+      transaction
+    });
 
     if (!compra) {
+      await transaction.rollback();
       res.status(404).json({
         success: false,
         message: 'Compra no encontrada'
       });
       return;
     }
+
+    const estadoAnterior = compra.estado;
+    const estadoNuevo = updateData.estado;
 
     // Solo permitir actualizar ciertos campos
     const allowedFields = ['estado', 'observaciones', 'fecha_vencimiento'];
@@ -358,18 +376,104 @@ export const updateCompra = async (req: Request, res: Response): Promise<void> =
         return obj;
       }, {});
 
-    await compra.update(filteredData);
+    // Si se está cambiando el estado a PROCESADA desde PENDIENTE, aumentar stock
+    if (estadoNuevo === 'PROCESADA' && estadoAnterior === 'PENDIENTE') {
+      const detalles = (compra as any).detalles || [];
+      
+      for (const detalle of detalles) {
+        const producto = await Producto.findByPk(detalle.producto_id, { transaction });
+        
+        if (!producto) {
+          throw new Error(`Producto con ID ${detalle.producto_id} no encontrado`);
+        }
+
+        // Actualizar stock del producto
+        const nuevoStock = producto.stock_actual + detalle.cantidad;
+        
+        // Calcular nuevo costo promedio
+        const costoTotalAnterior = producto.stock_actual * producto.costo_promedio;
+        const costoTotalNuevo = detalle.cantidad * detalle.precio_unitario;
+        const nuevoCostoPromedio = (costoTotalAnterior + costoTotalNuevo) / nuevoStock;
+
+        await producto.update({ 
+          stock_actual: nuevoStock,
+          costo_promedio: nuevoCostoPromedio,
+          precio_compra: detalle.precio_unitario
+        }, { transaction });
+
+        // Crear movimiento en KARDEX
+        await MovimientoKardex.create({
+          producto_id: producto.id,
+          almacen_id: 1, // Almacén principal por defecto
+          tipo_movimiento: 'ENTRADA_COMPRA',
+          cantidad: detalle.cantidad,
+          precio_unitario: detalle.precio_unitario,
+          costo_total: detalle.cantidad * detalle.precio_unitario,
+          stock_anterior: producto.stock_actual - detalle.cantidad,
+          stock_nuevo: nuevoStock,
+          documento_referencia: 'COMPRA',
+          numero_documento: compra.numero_factura,
+          fecha_movimiento: compra.fecha_compra,
+          usuario_id,
+          observaciones: `Compra ${compra.numero_factura} procesada`,
+          estado_movimiento: 'APROBADO'
+        }, { transaction });
+      }
+    }
+
+    // Si se está anulando una compra PROCESADA, revertir el stock
+    if (estadoNuevo === 'ANULADA' && estadoAnterior === 'PROCESADA') {
+      const detalles = (compra as any).detalles || [];
+      
+      for (const detalle of detalles) {
+        const producto = await Producto.findByPk(detalle.producto_id, { transaction });
+        
+        if (!producto) {
+          throw new Error(`Producto con ID ${detalle.producto_id} no encontrado`);
+        }
+
+        const nuevoStock = producto.stock_actual - detalle.cantidad;
+        
+        if (nuevoStock < 0) {
+          throw new Error(`No se puede anular la compra. Stock insuficiente para el producto ${producto.nombre}`);
+        }
+
+        await producto.update({ stock_actual: nuevoStock }, { transaction });
+
+        // Crear movimiento de reversión en KARDEX
+        await MovimientoKardex.create({
+          producto_id: producto.id,
+          almacen_id: 1,
+          tipo_movimiento: 'SALIDA_ANULACION_COMPRA',
+          cantidad: -detalle.cantidad,
+          precio_unitario: detalle.precio_unitario,
+          costo_total: -detalle.cantidad * detalle.precio_unitario,
+          stock_anterior: producto.stock_actual + detalle.cantidad,
+          stock_nuevo: nuevoStock,
+          documento_referencia: 'ANULACION_COMPRA',
+          numero_documento: compra.numero_factura,
+          fecha_movimiento: new Date(),
+          usuario_id,
+          observaciones: `Anulación de compra ${compra.numero_factura}`,
+          estado_movimiento: 'APROBADO'
+        }, { transaction });
+      }
+    }
+
+    await compra.update(filteredData, { transaction });
+    await transaction.commit();
 
     res.json({
       success: true,
       data: compra,
       message: 'Compra actualizada exitosamente'
     });
-  } catch (error) {
+  } catch (error: any) {
+    await transaction.rollback();
     console.error('Error al actualizar compra:', error);
     res.status(500).json({
       success: false,
-      message: 'Error interno del servidor'
+      message: error?.message || 'Error interno del servidor'
     });
   }
 };

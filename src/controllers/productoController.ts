@@ -100,6 +100,55 @@ export const getProductoById = async (req: Request, res: Response): Promise<void
   }
 };
 
+/**
+ * Buscar producto por código de barras exacto
+ * Útil para escáneres de códigos de barras
+ */
+export const getProductoByBarcode = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { codigo_barras } = req.params;
+
+    if (!codigo_barras || codigo_barras.trim() === '') {
+      res.status(400).json({
+        success: false,
+        message: 'Código de barras requerido'
+      });
+      return;
+    }
+
+    const producto = await Producto.findOne({
+      where: {
+        codigo_barras: codigo_barras.trim(),
+        activo: true
+      },
+      include: [
+        { model: Categoria, as: 'categoria' },
+        { model: Marca, as: 'marca' },
+        { model: UnidadMedida, as: 'unidadMedida' }
+      ]
+    });
+
+    if (!producto) {
+      res.status(404).json({
+        success: false,
+        message: 'Producto no encontrado con ese código de barras'
+      });
+      return;
+    }
+
+    res.json({
+      success: true,
+      data: producto
+    });
+  } catch (error) {
+    console.error('Error al buscar producto por código de barras:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error interno del servidor'
+    });
+  }
+};
+
 export const createProducto = async (req: Request, res: Response): Promise<void> => {
   try {
     const {

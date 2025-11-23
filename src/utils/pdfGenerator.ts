@@ -4,15 +4,19 @@ import { Venta, DetalleVenta, Cliente, Producto } from '../models';
 export const generateFacturaPDF = async (venta: any): Promise<Buffer> => {
   return new Promise((resolve, reject) => {
     try {
-      const doc = new PDFDocument({ margin: 50 });
+      const doc = new PDFDocument({ margin: 50, size: 'LETTER' });
       const buffers: Buffer[] = [];
 
-      doc.on('data', buffers.push.bind(buffers));
+      doc.on('data', (chunk: Buffer) => {
+        buffers.push(chunk);
+      });
       doc.on('end', () => {
         const pdfBuffer = Buffer.concat(buffers);
         resolve(pdfBuffer);
       });
-      doc.on('error', reject);
+      doc.on('error', (error: Error) => {
+        reject(error);
+      });
 
       // Encabezado
       doc.fontSize(20).text('FACTURA DE VENTA', { align: 'center' });
@@ -114,8 +118,10 @@ export const generateFacturaPDF = async (venta: any): Promise<Buffer> => {
 
       // Pie de página
       doc.fontSize(8).font('Helvetica');
-      doc.text('Gracias por su compra', 50, doc.page.height - 50, { align: 'center', width: 500 });
+      const pageHeight = doc.page.height || 792; // Altura estándar de página Letter
+      doc.text('Gracias por su compra', 50, pageHeight - 50, { align: 'center', width: 500 });
 
+      // Asegurar que el documento se finalice correctamente
       doc.end();
     } catch (error) {
       reject(error);

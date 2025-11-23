@@ -5,6 +5,7 @@ import Joi from 'joi';
 import {
   getProductos,
   getProductoById,
+  getProductoByBarcode,
   createProducto,
   updateProducto,
   deleteProducto,
@@ -68,6 +69,7 @@ const ajustarStockSchema = Joi.object({
 // Rutas
 router.get('/', authenticateToken, getProductos);
 router.get('/stock-bajo', authenticateToken, getProductosStockBajo);
+router.get('/by-barcode/:codigo_barras', authenticateToken, getProductoByBarcode);
 router.get('/:id', authenticateToken, getProductoById);
 router.post('/', authenticateToken, validate(createProductoSchema), createProducto);
 router.put('/:id', authenticateToken, validate(updateProductoSchema), updateProducto);
