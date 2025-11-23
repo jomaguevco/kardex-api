@@ -94,7 +94,8 @@ Pedido.init(
     estado: {
       type: DataTypes.ENUM('BORRADOR', 'EN_PROCESO', 'EN_CAMINO', 'ENTREGADO', 'CANCELADO'),
       allowNull: false,
-      defaultValue: 'BORRADOR'
+      defaultValue: 'EN_PROCESO' // Los pedidos ahora se crean pagados, directamente en EN_PROCESO
+      // Nota: 'BORRADOR' se mantiene en el ENUM solo para compatibilidad con pedidos legacy
     },
     tipo_pedido: {
       type: DataTypes.ENUM('PEDIDO_APROBACION', 'COMPRA_DIRECTA'),
