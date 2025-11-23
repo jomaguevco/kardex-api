@@ -676,6 +676,27 @@ export const aprobarPedido = async (req: Request, res: Response): Promise<void> 
     const usuarioId: number = usuarioAprobadorId;
 
     const pedido = await Pedido.findByPk(id, {
+      attributes: [
+        'id',
+        'cliente_id',
+        'usuario_id',
+        'numero_pedido',
+        'estado',
+        'tipo_pedido',
+        'subtotal',
+        'descuento',
+        'impuesto',
+        'total',
+        'observaciones',
+        'fecha_pedido',
+        'aprobado_por',
+        'fecha_aprobacion',
+        'venta_id',
+        'motivo_rechazo',
+        'fecha_creacion',
+        'fecha_actualizacion'
+        // Excluimos metodo_pago, fecha_pago, comprobante_pago, fecha_envio si no existen en BD
+      ],
       include: [
         {
           model: DetallePedido,
@@ -728,6 +749,27 @@ export const aprobarPedido = async (req: Request, res: Response): Promise<void> 
 
     // Recargar el pedido actualizado con todas las relaciones
     await pedido.reload({
+      attributes: [
+        'id',
+        'cliente_id',
+        'usuario_id',
+        'numero_pedido',
+        'estado',
+        'tipo_pedido',
+        'subtotal',
+        'descuento',
+        'impuesto',
+        'total',
+        'observaciones',
+        'fecha_pedido',
+        'aprobado_por',
+        'fecha_aprobacion',
+        'venta_id',
+        'motivo_rechazo',
+        'fecha_creacion',
+        'fecha_actualizacion'
+        // Excluimos metodo_pago, fecha_pago, comprobante_pago, fecha_envio si no existen en BD
+      ],
       include: [
         {
           model: DetallePedido,
@@ -813,6 +855,27 @@ export const rechazarPedido = async (req: Request, res: Response): Promise<void>
     }
 
     const pedido = await Pedido.findByPk(id, {
+      attributes: [
+        'id',
+        'cliente_id',
+        'usuario_id',
+        'numero_pedido',
+        'estado',
+        'tipo_pedido',
+        'subtotal',
+        'descuento',
+        'impuesto',
+        'total',
+        'observaciones',
+        'fecha_pedido',
+        'aprobado_por',
+        'fecha_aprobacion',
+        'venta_id',
+        'motivo_rechazo',
+        'fecha_creacion',
+        'fecha_actualizacion'
+        // Excluimos metodo_pago, fecha_pago, comprobante_pago, fecha_envio si no existen en BD
+      ],
       include: [
         {
           model: DetallePedido,
@@ -928,6 +991,27 @@ export const marcarComoPagado = async (req: Request, res: Response): Promise<voi
 
     // Buscar el pedido
     const pedido = await Pedido.findByPk(id, {
+      attributes: [
+        'id',
+        'cliente_id',
+        'usuario_id',
+        'numero_pedido',
+        'estado',
+        'tipo_pedido',
+        'subtotal',
+        'descuento',
+        'impuesto',
+        'total',
+        'observaciones',
+        'fecha_pedido',
+        'aprobado_por',
+        'fecha_aprobacion',
+        'venta_id',
+        'motivo_rechazo',
+        'fecha_creacion',
+        'fecha_actualizacion'
+        // Excluimos metodo_pago, fecha_pago, comprobante_pago, fecha_envio si no existen en BD
+      ],
       include: [
         {
           model: Cliente,
@@ -1052,6 +1136,27 @@ export const procesarEnvio = async (req: Request, res: Response): Promise<void> 
     const usuarioId: number = usuarioProcesadorId;
 
     const pedido = await Pedido.findByPk(id, {
+      attributes: [
+        'id',
+        'cliente_id',
+        'usuario_id',
+        'numero_pedido',
+        'estado',
+        'tipo_pedido',
+        'subtotal',
+        'descuento',
+        'impuesto',
+        'total',
+        'observaciones',
+        'fecha_pedido',
+        'aprobado_por',
+        'fecha_aprobacion',
+        'venta_id',
+        'motivo_rechazo',
+        'fecha_creacion',
+        'fecha_actualizacion'
+        // Excluimos metodo_pago, fecha_pago, comprobante_pago, fecha_envio si no existen en BD
+      ],
       include: [
         {
           model: DetallePedido,
@@ -1229,6 +1334,27 @@ export const getDetallePedido = async (req: Request, res: Response): Promise<voi
     const userRole = (req as any).user?.rol;
 
     const pedido = await Pedido.findByPk(id, {
+      attributes: [
+        'id',
+        'cliente_id',
+        'usuario_id',
+        'numero_pedido',
+        'estado',
+        'tipo_pedido',
+        'subtotal',
+        'descuento',
+        'impuesto',
+        'total',
+        'observaciones',
+        'fecha_pedido',
+        'aprobado_por',
+        'fecha_aprobacion',
+        'venta_id',
+        'motivo_rechazo',
+        'fecha_creacion',
+        'fecha_actualizacion'
+        // Excluimos metodo_pago, fecha_pago, comprobante_pago, fecha_envio si no existen en BD
+      ],
       include: [
         {
           model: Cliente,
@@ -1466,6 +1592,27 @@ export const crearPedidoWhatsApp = async (req: Request, res: Response): Promise<
 
     // Cargar el pedido completo con relaciones
     const pedidoCompleto = await Pedido.findByPk(pedido.id, {
+      attributes: [
+        'id',
+        'cliente_id',
+        'usuario_id',
+        'numero_pedido',
+        'estado',
+        'tipo_pedido',
+        'subtotal',
+        'descuento',
+        'impuesto',
+        'total',
+        'observaciones',
+        'fecha_pedido',
+        'aprobado_por',
+        'fecha_aprobacion',
+        'venta_id',
+        'motivo_rechazo',
+        'fecha_creacion',
+        'fecha_actualizacion'
+        // Excluimos metodo_pago, fecha_pago, comprobante_pago, fecha_envio si no existen en BD
+      ],
       include: [
         {
           model: DetallePedido,
@@ -1735,6 +1882,27 @@ export const agregarProductoAPedido = async (req: Request, res: Response): Promi
 
     // Cargar pedido completo con detalles
     const pedidoCompleto = await Pedido.findByPk(pedido_id, {
+      attributes: [
+        'id',
+        'cliente_id',
+        'usuario_id',
+        'numero_pedido',
+        'estado',
+        'tipo_pedido',
+        'subtotal',
+        'descuento',
+        'impuesto',
+        'total',
+        'observaciones',
+        'fecha_pedido',
+        'aprobado_por',
+        'fecha_aprobacion',
+        'venta_id',
+        'motivo_rechazo',
+        'fecha_creacion',
+        'fecha_actualizacion'
+        // Excluimos metodo_pago, fecha_pago, comprobante_pago, fecha_envio si no existen en BD
+      ],
       include: [
         {
           model: DetallePedido,
@@ -1886,6 +2054,27 @@ export const getPedidoEnProceso = async (req: Request, res: Response): Promise<v
     const { pedido_id } = req.params;
 
     const pedido = await Pedido.findByPk(pedido_id, {
+      attributes: [
+        'id',
+        'cliente_id',
+        'usuario_id',
+        'numero_pedido',
+        'estado',
+        'tipo_pedido',
+        'subtotal',
+        'descuento',
+        'impuesto',
+        'total',
+        'observaciones',
+        'fecha_pedido',
+        'aprobado_por',
+        'fecha_aprobacion',
+        'venta_id',
+        'motivo_rechazo',
+        'fecha_creacion',
+        'fecha_actualizacion'
+        // Excluimos metodo_pago, fecha_pago, comprobante_pago, fecha_envio si no existen en BD
+      ],
       include: [
         {
           model: DetallePedido,
