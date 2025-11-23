@@ -1310,7 +1310,7 @@ export const procesarEnvio = async (req: Request, res: Response): Promise<void> 
           documento_referencia: 'VENTA',
           numero_documento: numeroFactura,
           fecha_movimiento: new Date(),
-          usuario_id,
+          usuario_id: usuarioId,
           observaciones: `Venta generada desde pedido ${pedido.numero_pedido}`,
           estado_movimiento: 'APROBADO'
         }, { transaction });
