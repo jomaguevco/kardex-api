@@ -579,33 +579,9 @@ export const getMisPedidos = async (req: Request, res: Response): Promise<void> 
       estado: p.estado
     })));
 
+    // Obtener pedidos - usar findAll sin especificar attributes para que Sequelize use el modelo
     const pedidos = await Pedido.findAll({
       where: whereClause,
-      attributes: [
-        'id',
-        'cliente_id',
-        'usuario_id',
-        'numero_pedido',
-        'estado',
-        'tipo_pedido',
-        'subtotal',
-        'descuento',
-        'impuesto',
-        'total',
-        'observaciones',
-        'fecha_pedido',
-        'aprobado_por',
-        'fecha_aprobacion',
-        'venta_id',
-        'motivo_rechazo',
-        'metodo_pago',
-        'fecha_pago',
-        'comprobante_pago',
-        'fecha_envio',
-        'actualizaciones_envio',
-        'fecha_creacion',
-        'fecha_actualizacion'
-      ],
       include: [
         {
           model: DetallePedido,
