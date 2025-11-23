@@ -1772,11 +1772,12 @@ export const marcarComoEntregado = async (req: Request, res: Response): Promise<
     const fecha = new Date();
     const año = fecha.getFullYear();
     const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+    const prefijoFecha = `${año}${mes}`; // YYYYMM (ej: 202511)
     
     const ultimaVenta = await Venta.findOne({
       where: {
         numero_factura: {
-          [Op.like]: `F001-${año}${mes}%`
+          [Op.like]: `F001-${prefijoFecha}%`
         }
       } as any,
       order: [['id', 'DESC']],
@@ -1786,10 +1787,19 @@ export const marcarComoEntregado = async (req: Request, res: Response): Promise<
     let correlativo = 1;
     if (ultimaVenta && ultimaVenta.numero_factura) {
       const partes = ultimaVenta.numero_factura.split('-');
-      correlativo = parseInt(partes[2]) + 1;
+      if (partes.length >= 2) {
+        // El formato es F001-202511000001 donde la segunda parte es YYYYMM + correlativo
+        const segundaParte = partes[1]; // "202511000001"
+        // Extraer los últimos 6 dígitos que son el correlativo
+        const correlativoStr = segundaParte.substring(segundaParte.length - 6);
+        const correlativoNum = parseInt(correlativoStr, 10);
+        if (!isNaN(correlativoNum)) {
+          correlativo = correlativoNum + 1;
+        }
+      }
     }
 
-    const numeroFactura = `F001-${año}${mes}${String(correlativo).padStart(6, '0')}`;
+    const numeroFactura = `F001-${prefijoFecha}${String(correlativo).padStart(6, '0')}`;
 
     // Crear venta a partir del pedido
     const venta = await Venta.create({
