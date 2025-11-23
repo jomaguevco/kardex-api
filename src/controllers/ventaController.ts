@@ -180,6 +180,44 @@ export const createVenta = async (req: Request, res: Response): Promise<void> =>
 
     const usuario_id = (req as any).user?.id;
 
+    // Validar que el cliente existe
+    if (!cliente_id || cliente_id === 0) {
+      await transaction.rollback();
+      res.status(400).json({
+        success: false,
+        message: 'Debe proporcionar un cliente válido'
+      });
+      return;
+    }
+
+    const cliente = await Cliente.findByPk(cliente_id, { transaction });
+    if (!cliente) {
+      await transaction.rollback();
+      res.status(404).json({
+        success: false,
+        message: `Cliente con ID ${cliente_id} no encontrado`
+      });
+      return;
+    }
+
+    // Validar que hay detalles
+    if (!detalles || !Array.isArray(detalles) || detalles.length === 0) {
+      await transaction.rollback();
+      res.status(400).json({
+        success: false,
+        message: 'Debe incluir al menos un producto en la venta'
+      });
+      return;
+    }
+
+    console.log('Creando venta:', {
+      cliente_id,
+      cliente_nombre: cliente.nombre,
+      numero_factura: numero_factura || 'auto',
+      total,
+      items: detalles.length
+    });
+
     // Generar número de factura si no se proporciona
     const numeroFactura = numero_factura || `FAC-${Date.now()}`;
 
