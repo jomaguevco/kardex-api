@@ -3,22 +3,41 @@ import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
 
-// Crear directorio de uploads si no existe
-const uploadsDir = path.join(__dirname, '../../uploads/perfiles');
-if (!fs.existsSync(uploadsDir)) {
-  fs.mkdirSync(uploadsDir, { recursive: true });
+// Crear directorios de uploads si no existen
+const uploadsPerfilesDir = path.join(__dirname, '../../uploads/perfiles');
+const uploadsComprobantesDir = path.join(__dirname, '../../uploads/comprobantes');
+
+if (!fs.existsSync(uploadsPerfilesDir)) {
+  fs.mkdirSync(uploadsPerfilesDir, { recursive: true });
 }
 
-// Configuración de almacenamiento
-const storage = multer.diskStorage({
+if (!fs.existsSync(uploadsComprobantesDir)) {
+  fs.mkdirSync(uploadsComprobantesDir, { recursive: true });
+}
+
+// Configuración de almacenamiento para perfiles
+const storagePerfiles = multer.diskStorage({
   destination: (req, file, cb) => {
-    cb(null, uploadsDir);
+    cb(null, uploadsPerfilesDir);
   },
   filename: (req, file, cb) => {
     // Generar nombre único usando timestamp y hash
     const uniqueSuffix = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}`;
     const ext = path.extname(file.originalname);
     cb(null, `perfil-${uniqueSuffix}${ext}`);
+  }
+});
+
+// Configuración de almacenamiento para comprobantes
+const storageComprobantes = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, uploadsComprobantesDir);
+  },
+  filename: (req, file, cb) => {
+    // Generar nombre único usando timestamp y hash
+    const uniqueSuffix = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}`;
+    const ext = path.extname(file.originalname);
+    cb(null, `comprobante-${uniqueSuffix}${ext}`);
   }
 });
 
@@ -35,9 +54,18 @@ const fileFilter = (req: any, file: Express.Multer.File, cb: multer.FileFilterCa
   }
 };
 
-// Configurar multer
+// Configurar multer para perfiles
 const upload = multer({
-  storage,
+  storage: storagePerfiles,
+  limits: {
+    fileSize: 5 * 1024 * 1024 // 5MB
+  },
+  fileFilter
+});
+
+// Configurar multer para comprobantes
+export const uploadComprobante = multer({
+  storage: storageComprobantes,
   limits: {
     fileSize: 5 * 1024 * 1024 // 5MB
   },

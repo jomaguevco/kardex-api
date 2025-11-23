@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { Pedido, DetallePedido, Cliente, ClienteUsuario, Producto, Venta, DetalleVenta, Usuario } from '../models';
+import { Pedido, DetallePedido, Cliente, ClienteUsuario, Producto, Venta, DetalleVenta, Usuario, MovimientoKardex } from '../models';
 import sequelize from '../config/database';
 import { Op } from 'sequelize';
 import notificacionService from '../services/notificacionService';
@@ -940,6 +940,48 @@ export const rechazarPedido = async (req: Request, res: Response): Promise<void>
 };
 
 /**
+ * Subir comprobante de pago (Cliente)
+ */
+export const uploadComprobante = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const usuarioId: number | undefined = (req as any).user?.id;
+
+    if (!usuarioId) {
+      res.status(401).json({
+        success: false,
+        message: 'No autenticado'
+      });
+      return;
+    }
+
+    if (!req.file) {
+      res.status(400).json({
+        success: false,
+        message: 'No se ha proporcionado ningún archivo'
+      });
+      return;
+    }
+
+    // Construir URL del comprobante
+    const comprobanteUrl = `/uploads/comprobantes/${req.file.filename}`;
+
+    res.json({
+      success: true,
+      message: 'Comprobante subido exitosamente',
+      data: {
+        comprobante_pago: comprobanteUrl
+      }
+    });
+  } catch (error) {
+    console.error('Error al subir comprobante:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error interno del servidor'
+    });
+  }
+};
+
+/**
  * Marcar pedido como pagado (Cliente)
  */
 export const marcarComoPagado = async (req: Request, res: Response): Promise<void> => {
@@ -1242,11 +1284,36 @@ export const procesarEnvio = async (req: Request, res: Response): Promise<void> 
         subtotal: detalle.subtotal
       }, { transaction });
 
-      // Actualizar stock del producto
+      // Actualizar stock del producto y crear movimiento KARDEX
       const producto = await Producto.findByPk(detalle.producto_id, { transaction });
       if (producto) {
-        const nuevoStock = producto.stock_actual - detalle.cantidad;
+        const stockAnterior = producto.stock_actual;
+        const nuevoStock = stockAnterior - detalle.cantidad;
+        
+        // Validar stock suficiente
+        if (nuevoStock < 0) {
+          throw new Error(`Stock insuficiente para el producto ${producto.nombre}. Stock disponible: ${stockAnterior}`);
+        }
+        
         await producto.update({ stock_actual: nuevoStock }, { transaction });
+
+        // Crear movimiento en KARDEX
+        await MovimientoKardex.create({
+          producto_id: producto.id,
+          almacen_id: 1, // Almacén principal por defecto
+          tipo_movimiento: 'SALIDA_VENTA',
+          cantidad: detalle.cantidad,
+          precio_unitario: detalle.precio_unitario,
+          costo_total: detalle.cantidad * producto.costo_promedio,
+          stock_anterior: stockAnterior,
+          stock_nuevo: nuevoStock,
+          documento_referencia: 'VENTA',
+          numero_documento: numeroFactura,
+          fecha_movimiento: new Date(),
+          usuario_id,
+          observaciones: `Venta generada desde pedido ${pedido.numero_pedido}`,
+          estado_movimiento: 'APROBADO'
+        }, { transaction });
 
         // Verificar stock bajo
         if (nuevoStock <= producto.stock_minimo) {

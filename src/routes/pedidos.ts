@@ -13,10 +13,12 @@ import {
   getMisPedidos,
   aprobarPedido,
   rechazarPedido,
+  uploadComprobante,
   marcarComoPagado,
   procesarEnvio,
   getDetallePedido
 } from '../controllers/pedidoController';
+import { uploadComprobante as uploadComprobanteMiddleware } from '../middleware/upload';
 
 const router = express.Router();
 
@@ -103,6 +105,13 @@ router.put('/:id/aprobar', authenticateToken, requireRole(['VENDEDOR', 'ADMINIST
  * @access  Private (VENDEDOR, ADMINISTRADOR)
  */
 router.put('/:id/rechazar', authenticateToken, requireRole(['VENDEDOR', 'ADMINISTRADOR']), rechazarPedido);
+
+/**
+ * @route   POST /api/pedidos/:id/upload-comprobante
+ * @desc    Subir comprobante de pago (Cliente)
+ * @access  Private (CLIENTE)
+ */
+router.post('/:id/upload-comprobante', authenticateToken, requireRole('CLIENTE'), uploadComprobanteMiddleware.single('comprobante'), uploadComprobante);
 
 /**
  * @route   POST /api/pedidos/:id/marcar-pagado

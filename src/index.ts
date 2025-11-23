@@ -64,6 +64,7 @@ if (!fs.existsSync(uploadsPath)) {
   console.warn('⚠️ Directorio uploads no existe, creándolo...');
   fs.mkdirSync(uploadsPath, { recursive: true });
   fs.mkdirSync(path.join(uploadsPath, 'perfiles'), { recursive: true });
+  fs.mkdirSync(path.join(uploadsPath, 'comprobantes'), { recursive: true });
 }
 
 // Middleware para servir archivos estáticos con mejor manejo de errores
@@ -90,6 +91,12 @@ app.use('/uploads', (req, res, next) => {
     });
   }
 });
+
+// Asegurar que el directorio de comprobantes existe
+const comprobantesPath = path.join(uploadsPath, 'comprobantes');
+if (!fs.existsSync(comprobantesPath)) {
+  fs.mkdirSync(comprobantesPath, { recursive: true });
+}
 
 // Mediador: genera contexto y eventos para cada petición
 app.use(mediatorMiddleware);
