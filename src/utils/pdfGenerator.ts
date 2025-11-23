@@ -85,24 +85,32 @@ export const generateFacturaPDF = async (venta: any): Promise<Buffer> => {
       doc.moveDown(2);
 
       // Totales
-      const totalsY = doc.y;
+      doc.moveDown(2);
+      let totalsY = doc.y;
       doc.fontSize(10);
       doc.text('Subtotal:', 400, totalsY, { width: 100, align: 'right' });
-      doc.text(`$${Number(venta.subtotal || 0).toFixed(2)}`, 400, totalsY, { width: 100, align: 'right' });
+      doc.text(`$${Number(venta.subtotal || 0).toFixed(2)}`, 500, totalsY);
 
+      totalsY += 15;
       if (venta.descuento > 0) {
-        doc.text('Descuento:', 400, doc.y + 15, { width: 100, align: 'right' });
-        doc.text(`-$${Number(venta.descuento || 0).toFixed(2)}`, 400, doc.y - 15, { width: 100, align: 'right' });
+        doc.text('Descuento:', 400, totalsY, { width: 100, align: 'right' });
+        doc.text(`-$${Number(venta.descuento || 0).toFixed(2)}`, 500, totalsY);
+        totalsY += 15;
       }
 
       if (venta.impuestos > 0) {
-        doc.text('Impuestos:', 400, doc.y + 15, { width: 100, align: 'right' });
-        doc.text(`$${Number(venta.impuestos || 0).toFixed(2)}`, 400, doc.y - 15, { width: 100, align: 'right' });
+        doc.text('Impuestos:', 400, totalsY, { width: 100, align: 'right' });
+        doc.text(`$${Number(venta.impuestos || 0).toFixed(2)}`, 500, totalsY);
+        totalsY += 15;
       }
 
+      totalsY += 5;
+      doc.moveTo(400, totalsY).lineTo(550, totalsY).stroke();
+      totalsY += 10;
+
       doc.fontSize(12).font('Helvetica-Bold');
-      doc.text('TOTAL:', 400, doc.y + 20, { width: 100, align: 'right' });
-      doc.text(`$${Number(venta.total || 0).toFixed(2)}`, 400, doc.y - 20, { width: 100, align: 'right' });
+      doc.text('TOTAL:', 400, totalsY, { width: 100, align: 'right' });
+      doc.text(`$${Number(venta.total || 0).toFixed(2)}`, 500, totalsY);
 
       // Pie de página
       doc.fontSize(8).font('Helvetica');
