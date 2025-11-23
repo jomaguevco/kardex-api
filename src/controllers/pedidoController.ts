@@ -265,7 +265,293 @@ export const crearPedido = async (req: Request, res: Response): Promise<void> =>
 };
 
 /**
+ * Crear pedido y pagarlo inmediatamente (Cliente)
+ * El pedido se crea directamente en estado EN_PROCESO con la información de pago
+ */
+export const crearPedidoYpagar = async (req: Request, res: Response): Promise<void> => {
+  const transaction = await sequelize.transaction();
+  
+  try {
+    const usuarioId = (req as any).user?.id;
+    let { tipo_pedido, detalles, observaciones, metodo_pago } = req.body;
+    
+    // Si detalles viene como string (desde FormData), parsearlo
+    if (typeof detalles === 'string') {
+      try {
+        detalles = JSON.parse(detalles);
+      } catch (parseError) {
+        await transaction.rollback();
+        res.status(400).json({
+          success: false,
+          message: 'Error al procesar los detalles del pedido'
+        });
+        return;
+      }
+    }
+    
+    // Obtener comprobante del archivo subido (si existe)
+    let comprobante_pago: string | null = null;
+    if (req.file) {
+      comprobante_pago = `/uploads/comprobantes/${req.file.filename}`;
+    }
+
+    if (!usuarioId) {
+      await transaction.rollback();
+      res.status(401).json({
+        success: false,
+        message: 'No autenticado'
+      });
+      return;
+    }
+
+    // Validar método de pago (obligatorio)
+    if (!metodo_pago) {
+      await transaction.rollback();
+      res.status(400).json({
+        success: false,
+        message: 'Debe proporcionar un método de pago'
+      });
+      return;
+    }
+
+    const metodosValidos = ['EFECTIVO', 'TARJETA', 'TRANSFERENCIA', 'YAPE', 'PLIN'];
+    if (!metodosValidos.includes(metodo_pago.toUpperCase())) {
+      await transaction.rollback();
+      res.status(400).json({
+        success: false,
+        message: `Método de pago inválido. Métodos válidos: ${metodosValidos.join(', ')}`
+      });
+      return;
+    }
+
+    // Validaciones
+    if (!detalles || !Array.isArray(detalles) || detalles.length === 0) {
+      await transaction.rollback();
+      res.status(400).json({
+        success: false,
+        message: 'Debe incluir al menos un producto'
+      });
+      return;
+    }
+
+    if (!['PEDIDO_APROBACION', 'COMPRA_DIRECTA'].includes(tipo_pedido)) {
+      await transaction.rollback();
+      res.status(400).json({
+        success: false,
+        message: 'Tipo de pedido inválido'
+      });
+      return;
+    }
+
+    // Buscar la relación cliente-usuario
+    const clienteUsuario = await ClienteUsuario.findOne({
+      where: { usuario_id: usuarioId },
+      transaction
+    });
+
+    if (!clienteUsuario) {
+      await transaction.rollback();
+      res.status(404).json({
+        success: false,
+        message: 'No se encontró información de cliente asociada'
+      });
+      return;
+    }
+
+    // Calcular totales y validar stock
+    let subtotal = 0;
+    const detallesValidados = [];
+
+    for (const item of detalles) {
+      const producto = await Producto.findByPk(item.producto_id, { transaction });
+      
+      if (!producto) {
+        await transaction.rollback();
+        res.status(404).json({
+          success: false,
+          message: `Producto con ID ${item.producto_id} no encontrado`
+        });
+        return;
+      }
+
+      if (!producto.activo) {
+        await transaction.rollback();
+        res.status(400).json({
+          success: false,
+          message: `Producto ${producto.nombre} no está disponible`
+        });
+        return;
+      }
+
+      if (producto.stock_actual < item.cantidad) {
+        await transaction.rollback();
+        res.status(400).json({
+          success: false,
+          message: `Stock insuficiente para ${producto.nombre}. Disponible: ${producto.stock_actual}`
+        });
+        return;
+      }
+
+      const precioUnitario = producto.precio_venta;
+      const descuento = item.descuento || 0;
+      const subtotalProducto = (precioUnitario * item.cantidad) - descuento;
+      
+      subtotal += subtotalProducto;
+
+      detallesValidados.push({
+        producto_id: producto.id,
+        cantidad: item.cantidad,
+        precio_unitario: precioUnitario,
+        descuento,
+        subtotal: subtotalProducto
+      });
+    }
+
+    const impuesto = subtotal * 0.18; // IGV 18%
+    const total = subtotal + impuesto;
+
+    // Crear pedido directamente en estado EN_PROCESO (ya pagado)
+    const numeroPedido = await generarNumeroPedido();
+
+    console.log('crearPedidoYpagar - Creando pedido pagado:', {
+      cliente_id: clienteUsuario.cliente_id,
+      usuario_id: usuarioId,
+      numero_pedido: numeroPedido,
+      tipo_pedido,
+      estado: 'EN_PROCESO',
+      metodo_pago: metodo_pago.toUpperCase()
+    });
+
+    const pedido = await Pedido.create({
+      cliente_id: clienteUsuario.cliente_id,
+      usuario_id: usuarioId,
+      numero_pedido: numeroPedido,
+      tipo_pedido,
+      estado: 'EN_PROCESO', // Directamente en EN_PROCESO porque ya está pagado
+      subtotal,
+      descuento: 0,
+      impuesto,
+      total,
+      observaciones,
+      fecha_pedido: new Date(),
+      metodo_pago: metodo_pago.toUpperCase(),
+      fecha_pago: new Date(),
+      comprobante_pago: comprobante_pago || null
+    }, { transaction });
+
+    console.log('crearPedidoYpagar - Pedido creado con ID:', pedido.id);
+
+    // Crear detalles del pedido
+    for (const item of detallesValidados) {
+      await DetallePedido.create({
+        pedido_id: pedido.id,
+        ...item
+      }, { transaction });
+    }
+
+    // Notificar a administradores sobre nuevo pedido pagado
+    await notificacionService.notificarAdministradores(
+      'SISTEMA',
+      '💰 Nuevo pedido pagado',
+      `Pedido ${numeroPedido} creado y pagado por un total de S/. ${total.toFixed(2)} usando ${metodo_pago.toUpperCase()}. El pedido está en proceso.`,
+      pedido.id,
+      'pedido'
+    );
+
+    // Notificar al cliente que el pago fue registrado
+    await notificacionService.crearNotificacion({
+      usuario_id: usuarioId,
+      tipo: 'SISTEMA',
+      titulo: '✅ Pedido creado y pagado',
+      mensaje: `Tu pedido ${numeroPedido} ha sido creado y pagado exitosamente. El pedido está en proceso de preparación.`,
+      referencia_id: pedido.id,
+      referencia_tipo: 'pedido'
+    });
+
+    await transaction.commit();
+
+    // Cargar el pedido completo con relaciones
+    try {
+      const pedidoCompleto = await Pedido.findByPk(pedido.id, {
+        attributes: [
+          'id',
+          'cliente_id',
+          'usuario_id',
+          'numero_pedido',
+          'estado',
+          'tipo_pedido',
+          'subtotal',
+          'descuento',
+          'impuesto',
+          'total',
+          'observaciones',
+          'fecha_pedido',
+          'aprobado_por',
+          'fecha_aprobacion',
+          'venta_id',
+          'motivo_rechazo',
+          'metodo_pago',
+          'fecha_pago',
+          'comprobante_pago',
+          'fecha_envio',
+          'actualizaciones_envio',
+          'fecha_creacion',
+          'fecha_actualizacion'
+        ],
+        include: [
+          {
+            model: DetallePedido,
+            as: 'detalles',
+            include: [
+              {
+                model: Producto,
+                as: 'producto'
+              }
+            ]
+          },
+          {
+            model: Cliente,
+            as: 'cliente'
+          }
+        ]
+      });
+
+      res.status(201).json({
+        success: true,
+        message: 'Pedido creado y pagado exitosamente',
+        data: pedidoCompleto
+      });
+    } catch (postCommitError) {
+      console.error('Error al cargar pedido completo post-commit:', postCommitError);
+      res.status(201).json({
+        success: true,
+        message: 'Pedido creado y pagado exitosamente',
+        data: pedido.toJSON(),
+        warning: 'El pedido se creó exitosamente pero hubo un error al cargar las relaciones completas'
+      });
+    }
+  } catch (error) {
+    const transactionFinished = (transaction as any).finished;
+    if (!transactionFinished || transactionFinished !== 'commit') {
+      try {
+        await transaction.rollback();
+      } catch (rollbackError: any) {
+        console.error('Error al hacer rollback:', rollbackError?.message);
+      }
+    }
+    
+    console.error('Error al crear pedido y pagar:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error al crear pedido y procesar pago',
+      error: error instanceof Error ? error.message : 'Error desconocido'
+    });
+  }
+};
+
+/**
  * Obtener pedidos pendientes (Vendedor/Admin)
+ * Solo muestra pedidos pagados (EN_PROCESO, EN_CAMINO, ENTREGADO) - NO muestra BORRADOR
  */
 export const getPedidosPendientes = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -281,9 +567,15 @@ export const getPedidosPendientes = async (req: Request, res: Response): Promise
 
     console.log('getPedidosPendientes - Parámetros:', { page, limit: limitValue, estado, offset, userRole });
 
-    // Construir filtro de estado
-    const whereClause: any = {};
-    if (estado && estado !== 'TODOS' && estado !== 'ALL') {
+    // Construir filtro de estado - EXCLUIR BORRADOR (solo pedidos pagados)
+    const whereClause: any = {
+      estado: {
+        [Op.not]: 'BORRADOR' // Excluir pedidos no pagados
+      }
+    };
+    
+    // Si se especifica un estado, filtrar por ese estado (pero nunca mostrar BORRADOR)
+    if (estado && estado !== 'TODOS' && estado !== 'ALL' && estado !== 'BORRADOR') {
       whereClause.estado = estado;
     }
 
@@ -537,17 +829,38 @@ export const getMisPedidos = async (req: Request, res: Response): Promise<void> 
 
     console.log('getMisPedidos - usuarioId:', usuarioId, 'clienteId:', clienteId);
 
+    // Construir whereClause: solo pedidos pagados (excluir BORRADOR) y del cliente/usuario
     const whereClause: any = {};
+    
     // Mostrar pedidos del usuario y también los del mismo cliente (incluye pedidos creados por WhatsApp con usuario_id null)
     if (clienteId) {
       // Buscar por usuario_id O cliente_id (para incluir pedidos de WhatsApp con usuario_id null)
-      whereClause[Op.or] = [
-        { usuario_id: usuarioId },
-        { cliente_id: clienteId }
+      // Y que NO estén en estado BORRADOR
+      whereClause[Op.and] = [
+        {
+          estado: {
+            [Op.not]: 'BORRADOR'
+          }
+        },
+        {
+          [Op.or]: [
+            { usuario_id: usuarioId },
+            { cliente_id: clienteId }
+          ]
+        }
       ];
     } else {
-      // Si no hay cliente asociado, solo buscar por usuario_id
-      whereClause.usuario_id = usuarioId;
+      // Si no hay cliente asociado, solo buscar por usuario_id y que NO esté en BORRADOR
+      whereClause[Op.and] = [
+        {
+          estado: {
+            [Op.not]: 'BORRADOR'
+          }
+        },
+        {
+          usuario_id: usuarioId
+        }
+      ];
     }
 
     console.log('getMisPedidos - whereClause:', JSON.stringify(whereClause, null, 2));

@@ -3,6 +3,7 @@ import { authenticateToken } from '../middleware/auth';
 import { requireRole } from '../middleware/permissions';
 import {
   crearPedido,
+  crearPedidoYpagar,
   crearPedidoWhatsApp,
   crearPedidoVacio,
   agregarProductoAPedido,
@@ -69,10 +70,17 @@ router.post('/whatsapp/cancelar', cancelarPedidoEnProceso);
 
 /**
  * @route   POST /api/pedidos
- * @desc    Crear un nuevo pedido
+ * @desc    Crear un nuevo pedido (DEPRECATED - usar /crear-y-pagar)
  * @access  Private (CLIENTE)
  */
 router.post('/', authenticateToken, requireRole('CLIENTE'), crearPedido);
+
+/**
+ * @route   POST /api/pedidos/crear-y-pagar
+ * @desc    Crear un nuevo pedido y pagarlo inmediatamente (obligatorio)
+ * @access  Private (CLIENTE)
+ */
+router.post('/crear-y-pagar', authenticateToken, requireRole('CLIENTE'), uploadComprobanteMiddleware.single('comprobante'), crearPedidoYpagar);
 
 /**
  * @route   GET /api/pedidos/mis-pedidos
