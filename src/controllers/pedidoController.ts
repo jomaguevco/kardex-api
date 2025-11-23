@@ -275,6 +275,14 @@ export const crearPedidoYpagar = async (req: Request, res: Response): Promise<vo
     const usuarioId = (req as any).user?.id;
     let { tipo_pedido, detalles, observaciones, metodo_pago } = req.body;
     
+    console.log('crearPedidoYpagar - Request body:', {
+      tipo_pedido,
+      detalles: typeof detalles,
+      observaciones,
+      metodo_pago,
+      hasFile: !!req.file
+    });
+    
     // Si detalles viene como string (desde FormData), parsearlo
     if (typeof detalles === 'string') {
       try {
@@ -289,10 +297,16 @@ export const crearPedidoYpagar = async (req: Request, res: Response): Promise<vo
       }
     }
     
+    // Si metodo_pago viene como string (desde FormData), ya está bien, pero asegurarse de que existe
+    if (typeof metodo_pago === 'string') {
+      metodo_pago = metodo_pago.trim();
+    }
+    
     // Obtener comprobante del archivo subido (si existe)
     let comprobante_pago: string | null = null;
     if (req.file) {
       comprobante_pago = `/uploads/comprobantes/${req.file.filename}`;
+      console.log('crearPedidoYpagar - Comprobante guardado:', comprobante_pago);
     }
 
     if (!usuarioId) {
@@ -419,7 +433,8 @@ export const crearPedidoYpagar = async (req: Request, res: Response): Promise<vo
       numero_pedido: numeroPedido,
       tipo_pedido,
       estado: 'EN_PROCESO',
-      metodo_pago: metodo_pago.toUpperCase()
+      metodo_pago: metodo_pago.toUpperCase(),
+      comprobante_pago: comprobante_pago || 'No hay comprobante'
     });
 
     const pedido = await Pedido.create({
@@ -440,6 +455,11 @@ export const crearPedidoYpagar = async (req: Request, res: Response): Promise<vo
     }, { transaction });
 
     console.log('crearPedidoYpagar - Pedido creado con ID:', pedido.id);
+    console.log('crearPedidoYpagar - Información de pago guardada:', {
+      metodo_pago: pedido.metodo_pago,
+      fecha_pago: pedido.fecha_pago,
+      comprobante_pago: pedido.comprobante_pago
+    });
 
     // Crear detalles del pedido
     for (const item of detallesValidados) {
