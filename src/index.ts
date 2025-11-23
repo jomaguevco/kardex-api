@@ -6,6 +6,7 @@ import morgan from 'morgan';
 import rateLimit from 'express-rate-limit';
 import crypto from 'crypto';
 import path from 'path';
+import fs from 'fs';
 import { config } from './config';
 import routes from './routes';
 import { errorHandler, notFound } from './middleware/errorHandler';
@@ -57,7 +58,38 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 // Servir archivos estáticos (uploads)
 // Usar ruta absoluta para que funcione tanto en desarrollo como en producción
 const uploadsPath = path.join(__dirname, '../uploads');
-app.use('/uploads', express.static(uploadsPath));
+
+// Verificar que el directorio existe
+if (!fs.existsSync(uploadsPath)) {
+  console.warn('⚠️ Directorio uploads no existe, creándolo...');
+  fs.mkdirSync(uploadsPath, { recursive: true });
+  fs.mkdirSync(path.join(uploadsPath, 'perfiles'), { recursive: true });
+}
+
+// Middleware para servir archivos estáticos con mejor manejo de errores
+app.use('/uploads', (req, res, next) => {
+  // Ignorar query strings para la verificación del archivo
+  const cleanPath = req.path.split('?')[0];
+  const filePath = path.join(uploadsPath, cleanPath);
+  
+  // Verificar si el archivo existe
+  if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+    // Servir el archivo usando express.static
+    express.static(uploadsPath, { 
+      fallthrough: false,
+      setHeaders: (res, filePath) => {
+        res.set('Cache-Control', 'public, max-age=31536000');
+      }
+    })(req, res, next);
+  } else {
+    // Si el archivo no existe, retornar 404 sin lanzar error
+    // Esto evita que el middleware notFound capture la ruta
+    res.status(404).json({
+      success: false,
+      message: 'Archivo no encontrado'
+    });
+  }
+});
 
 // Mediador: genera contexto y eventos para cada petición
 app.use(mediatorMiddleware);
