@@ -1,4 +1,5 @@
 import { v2 as cloudinary, UploadApiResponse } from 'cloudinary';
+import { Readable } from 'stream';
 
 // Configurar Cloudinary
 cloudinary.config({
@@ -17,54 +18,74 @@ interface UploadResult {
 }
 
 /**
- * Sube un archivo a Cloudinary desde un buffer usando base64
+ * Convierte un Buffer a un Stream legible
  */
-export const uploadToCloudinary = async (
+const bufferToStream = (buffer: Buffer): Readable => {
+  const readable = new Readable();
+  readable.push(buffer);
+  readable.push(null);
+  return readable;
+};
+
+/**
+ * Sube un archivo a Cloudinary desde un buffer usando upload_stream
+ */
+export const uploadToCloudinary = (
   buffer: Buffer,
   folder: string = 'perfiles',
   mimetype: string = 'image/jpeg'
 ): Promise<UploadResult> => {
-  try {
-    // Convertir buffer a base64 data URI con el MIME type correcto
-    const base64Image = `data:${mimetype};base64,${buffer.toString('base64')}`;
-    
+  return new Promise((resolve, reject) => {
     console.log('Cloudinary upload: Iniciando subida', {
       folder,
       mimetype,
       bufferSize: buffer.length
     });
 
-    const result: UploadApiResponse = await cloudinary.uploader.upload(base64Image, {
-      folder: `kardex/${folder}`,
-      resource_type: 'image', // Forzar tipo imagen
-      format: 'jpg', // Forzar formato de salida
-      transformation: [
-        { width: 500, height: 500, crop: 'limit' },
-        { quality: 'auto:good' }
-      ]
-    });
+    const uploadStream = cloudinary.uploader.upload_stream(
+      {
+        folder: `kardex/${folder}`,
+        resource_type: 'image',
+        format: 'jpg',
+        transformation: [
+          { width: 500, height: 500, crop: 'limit' },
+          { quality: 'auto:good' }
+        ]
+      },
+      (error, result) => {
+        if (error) {
+          console.error('Cloudinary upload error:', {
+            message: error.message,
+            http_code: error.http_code
+          });
+          reject(new Error(`Error al subir imagen: ${error.message || 'Error desconocido'}`));
+          return;
+        }
 
-    console.log('Cloudinary upload: Éxito', {
-      publicId: result.public_id,
-      url: result.secure_url,
-      format: result.format
-    });
+        if (!result) {
+          reject(new Error('No se recibió respuesta de Cloudinary'));
+          return;
+        }
 
-    return {
-      url: result.secure_url,
-      publicId: result.public_id,
-      format: result.format,
-      width: result.width,
-      height: result.height
-    };
-  } catch (error: any) {
-    console.error('Cloudinary upload error:', {
-      message: error.message,
-      error: error.error,
-      http_code: error.http_code
-    });
-    throw new Error(`Error al subir imagen: ${error.message || 'Error desconocido'}`);
-  }
+        console.log('Cloudinary upload: Éxito', {
+          publicId: result.public_id,
+          url: result.secure_url,
+          format: result.format
+        });
+
+        resolve({
+          url: result.secure_url,
+          publicId: result.public_id,
+          format: result.format,
+          width: result.width,
+          height: result.height
+        });
+      }
+    );
+
+    // Enviar el buffer al stream de Cloudinary
+    bufferToStream(buffer).pipe(uploadStream);
+  });
 };
 
 /**
