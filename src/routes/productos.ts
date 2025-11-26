@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authenticateToken } from '../middleware/auth';
 import { validate } from '../middleware/validation';
+import { upload } from '../middleware/upload';
 import Joi from 'joi';
 import {
   getProductos,
@@ -10,7 +11,8 @@ import {
   updateProducto,
   deleteProducto,
   ajustarStock,
-  getProductosStockBajo
+  getProductosStockBajo,
+  uploadImagenProducto
 } from '../controllers/productoController';
 
 const router = Router();
@@ -21,6 +23,7 @@ const createProductoSchema = Joi.object({
   codigo_interno: Joi.string().max(50).required(),
   nombre: Joi.string().max(200).required(),
   descripcion: Joi.string().optional(),
+  imagen_url: Joi.string().max(500).optional(),
   categoria_id: Joi.number().integer().optional(),
   marca_id: Joi.number().integer().optional(),
   unidad_medida_id: Joi.number().integer().optional(),
@@ -43,6 +46,7 @@ const updateProductoSchema = Joi.object({
   codigo_interno: Joi.string().max(50).optional(),
   nombre: Joi.string().max(200).optional(),
   descripcion: Joi.string().optional(),
+  imagen_url: Joi.string().max(500).optional().allow(''),
   categoria_id: Joi.number().integer().optional(),
   marca_id: Joi.number().integer().optional(),
   unidad_medida_id: Joi.number().integer().optional(),
@@ -75,5 +79,6 @@ router.post('/', authenticateToken, validate(createProductoSchema), createProduc
 router.put('/:id', authenticateToken, validate(updateProductoSchema), updateProducto);
 router.delete('/:id', authenticateToken, deleteProducto);
 router.post('/:id/ajustar-stock', authenticateToken, validate(ajustarStockSchema), ajustarStock);
+router.post('/upload-imagen', authenticateToken, upload.single('imagen'), uploadImagenProducto);
 
 export default router;

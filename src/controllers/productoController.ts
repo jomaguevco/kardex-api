@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { Producto, Categoria, Marca, UnidadMedida, MovimientoKardex } from '../models';
 import { Op } from 'sequelize';
 import sequelize from '../config/database';
+import { uploadToCloudinary, isCloudinaryConfigured } from '../services/cloudinaryService';
 
 export const getProductos = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -424,6 +425,44 @@ export const getProductosStockBajo = async (req: Request, res: Response): Promis
     res.status(500).json({
       success: false,
       message: 'Error interno del servidor'
+    });
+  }
+};
+
+export const uploadImagenProducto = async (req: Request, res: Response): Promise<void> => {
+  try {
+    if (!req.file) {
+      res.status(400).json({
+        success: false,
+        message: 'No se proporcionó ninguna imagen'
+      });
+      return;
+    }
+
+    if (!isCloudinaryConfigured()) {
+      res.status(500).json({
+        success: false,
+        message: 'Cloudinary no está configurado'
+      });
+      return;
+    }
+
+    const result = await uploadToCloudinary(
+      req.file.buffer,
+      'productos',
+      req.file.mimetype
+    );
+
+    res.json({
+      success: true,
+      url: result.secure_url,
+      public_id: result.public_id
+    });
+  } catch (error) {
+    console.error('Error al subir imagen de producto:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error al subir la imagen'
     });
   }
 };
