@@ -61,8 +61,10 @@ export const login = async (req: Request, res: Response): Promise<void> => {
         token,
         user: {
           id: usuario.id,
-          nombre: usuario.nombre_completo,
+          nombre_completo: usuario.nombre_completo,
+          nombre_usuario: usuario.nombre_usuario,
           email: usuario.email,
+          telefono: usuario.telefono,
           rol: usuario.rol,
           es_cliente_publico: usuario.es_cliente_publico,
           foto_perfil: usuario.foto_perfil,

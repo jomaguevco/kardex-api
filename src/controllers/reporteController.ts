@@ -52,6 +52,10 @@ export const getReporteVentas = async (req: Request, res: Response): Promise<voi
     const cantidadVentas = ventas.length;
     const promedioVenta = cantidadVentas > 0 ? totalVentas / cantidadVentas : 0;
 
+    // Contar clientes únicos
+    const clientesUnicos = new Set(ventas.map(venta => venta.cliente_id).filter(Boolean));
+    const totalClientes = clientesUnicos.size;
+
     // Ventas por día
     const ventasPorDia = ventas.reduce((acc: any, venta) => {
       const fecha = new Date(venta.fecha_venta).toISOString().split('T')[0];
@@ -75,6 +79,9 @@ export const getReporteVentas = async (req: Request, res: Response): Promise<voi
           total_ventas: totalVentas,
           cantidad_ventas: cantidadVentas,
           promedio_venta: promedioVenta
+        },
+        resumen_clientes: {
+          total_clientes: totalClientes
         },
         ventas_por_dia: ventasPorDiaArray
       }
@@ -269,9 +276,18 @@ export const getReporteRentabilidad = async (req: Request, res: Response): Promi
       const detalles = (venta as any).detalles;
       if (detalles && Array.isArray(detalles)) {
         detalles.forEach((detalle: any) => {
+          // Validar que el producto existe antes de calcular
+          if (!detalle.producto) {
+            return; // Saltar detalles sin producto
+          }
+          
           const productoId = detalle.producto_id;
-          const costo = Number(detalle.producto.precio_compra) * detalle.cantidad;
-          const ingreso = detalle.subtotal;
+          const precioCompra = Number(detalle.producto.precio_compra) || 0;
+          const cantidad = Number(detalle.cantidad) || 0;
+          const subtotal = Number(detalle.subtotal) || 0;
+          
+          const costo = precioCompra * cantidad;
+          const ingreso = subtotal;
           const ganancia = ingreso - costo;
           const margen = ingreso > 0 ? (ganancia / ingreso) * 100 : 0;
 
@@ -287,7 +303,7 @@ export const getReporteRentabilidad = async (req: Request, res: Response): Promi
           }
 
           const producto = rentabilidadPorProducto.get(productoId);
-          producto.cantidad_vendida += detalle.cantidad;
+          producto.cantidad_vendida += cantidad;
           producto.costo_total += costo;
           producto.ingreso_total += ingreso;
           producto.ganancia_total += ganancia;
