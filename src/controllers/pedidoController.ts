@@ -1879,14 +1879,16 @@ export const marcarComoEntregado = async (req: Request, res: Response): Promise<
     const mes = String(fecha.getMonth() + 1).padStart(2, '0');
     const prefijoFecha = `${año}${mes}`; // YYYYMM (ej: 202511)
     
+    // Buscar el último correlativo ordenando por numero_factura DESC para obtener el más alto
     const ultimaVenta = await Venta.findOne({
       where: {
         numero_factura: {
           [Op.like]: `F001-${prefijoFecha}%`
         }
       } as any,
-      order: [['id', 'DESC']],
-      transaction
+      order: [['numero_factura', 'DESC']],
+      transaction,
+      lock: transaction.LOCK.UPDATE // Bloquear para evitar condiciones de carrera
     });
 
     let correlativo = 1;
@@ -1904,7 +1906,35 @@ export const marcarComoEntregado = async (req: Request, res: Response): Promise<
       }
     }
 
-    const numeroFactura = `F001-${prefijoFecha}${String(correlativo).padStart(6, '0')}`;
+    // Verificar que el número no exista ya (doble seguridad)
+    let numeroFactura = `F001-${prefijoFecha}${String(correlativo).padStart(6, '0')}`;
+    const existeNumero = await Venta.findOne({
+      where: { numero_factura: numeroFactura },
+      transaction
+    });
+    
+    if (existeNumero) {
+      // Si existe, buscar el máximo correlativo real de toda la tabla para este mes
+      const maxVenta = await Venta.findOne({
+        where: {
+          numero_factura: {
+            [Op.like]: `F001-${prefijoFecha}%`
+          }
+        } as any,
+        order: [['numero_factura', 'DESC']],
+        transaction
+      });
+      
+      if (maxVenta && maxVenta.numero_factura) {
+        const partes = maxVenta.numero_factura.split('-');
+        if (partes.length >= 2) {
+          const segundaParte = partes[1];
+          const correlativoStr = segundaParte.substring(segundaParte.length - 6);
+          correlativo = parseInt(correlativoStr, 10) + 1;
+        }
+      }
+      numeroFactura = `F001-${prefijoFecha}${String(correlativo).padStart(6, '0')}`;
+    }
 
     // Crear venta a partir del pedido
     const venta = await Venta.create({
