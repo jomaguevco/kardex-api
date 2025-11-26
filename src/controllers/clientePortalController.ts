@@ -240,7 +240,7 @@ export const getEstadoCuenta = async (req: Request, res: Response): Promise<void
         {
           model: Cliente,
           as: 'cliente',
-          attributes: ['id', 'nombre', 'numero_documento']
+          attributes: ['id', 'nombre', 'numero_documento', 'email', 'telefono']
         }
       ]
     });

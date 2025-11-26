@@ -365,12 +365,30 @@ export const actualizarPerfil = async (req: Request, res: Response): Promise<voi
       return;
     }
 
-    // Actualizar datos
+    // Actualizar datos del usuario
     await usuario.update({
       nombre_completo,
       email,
       telefono
     });
+
+    // Sincronizar datos con el cliente asociado (si existe)
+    if (usuario.rol === 'CLIENTE') {
+      const clienteUsuario = await ClienteUsuario.findOne({
+        where: { usuario_id: usuarioId }
+      });
+
+      if (clienteUsuario) {
+        const cliente = await Cliente.findByPk(clienteUsuario.cliente_id);
+        if (cliente) {
+          await cliente.update({
+            nombre: nombre_completo,
+            email: email,
+            telefono: telefono
+          });
+        }
+      }
+    }
 
     res.json({
       success: true,
