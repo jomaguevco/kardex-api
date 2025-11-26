@@ -20,6 +20,29 @@ interface UploadResult {
 }
 
 /**
+ * Verifica si un buffer es una imagen JPEG válida
+ */
+const isValidJpeg = (buffer: Buffer): boolean => {
+  // JPEG empieza con FF D8 FF
+  return buffer.length > 3 && 
+         buffer[0] === 0xFF && 
+         buffer[1] === 0xD8 && 
+         buffer[2] === 0xFF;
+};
+
+/**
+ * Verifica si un buffer es una imagen PNG válida
+ */
+const isValidPng = (buffer: Buffer): boolean => {
+  // PNG empieza con 89 50 4E 47
+  return buffer.length > 4 && 
+         buffer[0] === 0x89 && 
+         buffer[1] === 0x50 && 
+         buffer[2] === 0x4E && 
+         buffer[3] === 0x47;
+};
+
+/**
  * Sube un archivo a Cloudinary desde un buffer
  * Usa archivo temporal para mayor compatibilidad
  */
@@ -28,22 +51,48 @@ export const uploadToCloudinary = async (
   folder: string = 'perfiles',
   mimetype: string = 'image/jpeg'
 ): Promise<UploadResult> => {
-  // Crear archivo temporal
+  // Verificar que el buffer contiene una imagen válida
+  const isJpeg = isValidJpeg(buffer);
+  const isPng = isValidPng(buffer);
+  const firstBytes = buffer.slice(0, 10).toString('hex');
+  
+  console.log('Cloudinary upload: Verificando buffer', {
+    isJpeg,
+    isPng,
+    firstBytes,
+    bufferLength: buffer.length
+  });
+
+  if (!isJpeg && !isPng) {
+    console.error('Cloudinary upload: Buffer no contiene imagen válida', { firstBytes });
+    throw new Error('El archivo no es una imagen válida (JPEG/PNG)');
+  }
+
+  // Crear archivo temporal con extensión correcta
   const tempDir = os.tmpdir();
-  const tempFileName = `upload_${Date.now()}_${Math.random().toString(36).substring(7)}.jpg`;
+  const ext = isPng ? 'png' : 'jpg';
+  const tempFileName = `upload_${Date.now()}_${Math.random().toString(36).substring(7)}.${ext}`;
   const tempFilePath = path.join(tempDir, tempFileName);
 
   console.log('Cloudinary upload: Iniciando subida', {
     folder,
     mimetype,
     bufferSize: buffer.length,
-    tempFilePath
+    tempFilePath,
+    detectedFormat: isPng ? 'PNG' : 'JPEG'
   });
 
   try {
     // Guardar buffer en archivo temporal
     fs.writeFileSync(tempFilePath, buffer);
-    console.log('Cloudinary upload: Archivo temporal creado');
+    
+    // Verificar que el archivo se escribió correctamente
+    const stats = fs.statSync(tempFilePath);
+    console.log('Cloudinary upload: Archivo temporal creado', { 
+      fileSize: stats.size,
+      bufferSize: buffer.length,
+      match: stats.size === buffer.length
+    });
 
     // Subir archivo a Cloudinary
     const result = await cloudinary.uploader.upload(tempFilePath, {
