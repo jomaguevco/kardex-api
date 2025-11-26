@@ -39,24 +39,22 @@ export const uploadToCloudinary = (
     console.log('Cloudinary upload: Iniciando subida', {
       folder,
       mimetype,
-      bufferSize: buffer.length
+      bufferSize: buffer.length,
+      bufferStart: buffer.slice(0, 20).toString('hex') // Primeros bytes para debug
     });
 
     const uploadStream = cloudinary.uploader.upload_stream(
       {
         folder: `kardex/${folder}`,
-        resource_type: 'image',
-        format: 'jpg',
-        transformation: [
-          { width: 500, height: 500, crop: 'limit' },
-          { quality: 'auto:good' }
-        ]
+        resource_type: 'image'
+        // Sin transformaciones por ahora para probar
       },
       (error, result) => {
         if (error) {
           console.error('Cloudinary upload error:', {
             message: error.message,
-            http_code: error.http_code
+            http_code: error.http_code,
+            name: error.name
           });
           reject(new Error(`Error al subir imagen: ${error.message || 'Error desconocido'}`));
           return;
@@ -83,8 +81,8 @@ export const uploadToCloudinary = (
       }
     );
 
-    // Enviar el buffer al stream de Cloudinary
-    bufferToStream(buffer).pipe(uploadStream);
+    // Enviar el buffer directamente al stream
+    uploadStream.end(buffer);
   });
 };
 
