@@ -1,5 +1,7 @@
 import { v2 as cloudinary, UploadApiResponse } from 'cloudinary';
-import { Readable } from 'stream';
+import fs from 'fs';
+import path from 'path';
+import os from 'os';
 
 // Configurar Cloudinary
 cloudinary.config({
@@ -18,72 +20,67 @@ interface UploadResult {
 }
 
 /**
- * Convierte un Buffer a un Stream legible
+ * Sube un archivo a Cloudinary desde un buffer
+ * Usa archivo temporal para mayor compatibilidad
  */
-const bufferToStream = (buffer: Buffer): Readable => {
-  const readable = new Readable();
-  readable.push(buffer);
-  readable.push(null);
-  return readable;
-};
-
-/**
- * Sube un archivo a Cloudinary desde un buffer usando upload_stream
- */
-export const uploadToCloudinary = (
+export const uploadToCloudinary = async (
   buffer: Buffer,
   folder: string = 'perfiles',
   mimetype: string = 'image/jpeg'
 ): Promise<UploadResult> => {
-  return new Promise((resolve, reject) => {
-    console.log('Cloudinary upload: Iniciando subida', {
-      folder,
-      mimetype,
-      bufferSize: buffer.length,
-      bufferStart: buffer.slice(0, 20).toString('hex') // Primeros bytes para debug
+  // Crear archivo temporal
+  const tempDir = os.tmpdir();
+  const tempFileName = `upload_${Date.now()}_${Math.random().toString(36).substring(7)}.jpg`;
+  const tempFilePath = path.join(tempDir, tempFileName);
+
+  console.log('Cloudinary upload: Iniciando subida', {
+    folder,
+    mimetype,
+    bufferSize: buffer.length,
+    tempFilePath
+  });
+
+  try {
+    // Guardar buffer en archivo temporal
+    fs.writeFileSync(tempFilePath, buffer);
+    console.log('Cloudinary upload: Archivo temporal creado');
+
+    // Subir archivo a Cloudinary
+    const result = await cloudinary.uploader.upload(tempFilePath, {
+      folder: `kardex/${folder}`,
+      resource_type: 'image'
     });
 
-    const uploadStream = cloudinary.uploader.upload_stream(
-      {
-        folder: `kardex/${folder}`,
-        resource_type: 'image'
-        // Sin transformaciones por ahora para probar
-      },
-      (error, result) => {
-        if (error) {
-          console.error('Cloudinary upload error:', {
-            message: error.message,
-            http_code: error.http_code,
-            name: error.name
-          });
-          reject(new Error(`Error al subir imagen: ${error.message || 'Error desconocido'}`));
-          return;
-        }
+    console.log('Cloudinary upload: Éxito', {
+      publicId: result.public_id,
+      url: result.secure_url,
+      format: result.format
+    });
 
-        if (!result) {
-          reject(new Error('No se recibió respuesta de Cloudinary'));
-          return;
-        }
-
-        console.log('Cloudinary upload: Éxito', {
-          publicId: result.public_id,
-          url: result.secure_url,
-          format: result.format
-        });
-
-        resolve({
-          url: result.secure_url,
-          publicId: result.public_id,
-          format: result.format,
-          width: result.width,
-          height: result.height
-        });
+    return {
+      url: result.secure_url,
+      publicId: result.public_id,
+      format: result.format,
+      width: result.width,
+      height: result.height
+    };
+  } catch (error: any) {
+    console.error('Cloudinary upload error:', {
+      message: error.message,
+      http_code: error.http_code
+    });
+    throw new Error(`Error al subir imagen: ${error.message || 'Error desconocido'}`);
+  } finally {
+    // Limpiar archivo temporal
+    try {
+      if (fs.existsSync(tempFilePath)) {
+        fs.unlinkSync(tempFilePath);
+        console.log('Cloudinary upload: Archivo temporal eliminado');
       }
-    );
-
-    // Enviar el buffer directamente al stream
-    uploadStream.end(buffer);
-  });
+    } catch (cleanupError) {
+      console.warn('Error al eliminar archivo temporal:', cleanupError);
+    }
+  }
 };
 
 /**
