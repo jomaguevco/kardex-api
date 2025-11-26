@@ -43,6 +43,45 @@ const isValidPng = (buffer: Buffer): boolean => {
 };
 
 /**
+ * Verifica si un buffer es una imagen GIF válida
+ */
+const isValidGif = (buffer: Buffer): boolean => {
+  // GIF empieza con "GIF8" (47 49 46 38)
+  return buffer.length > 4 && 
+         buffer[0] === 0x47 && 
+         buffer[1] === 0x49 && 
+         buffer[2] === 0x46 && 
+         buffer[3] === 0x38;
+};
+
+/**
+ * Verifica si un buffer es una imagen WebP válida
+ */
+const isValidWebp = (buffer: Buffer): boolean => {
+  // WebP empieza con "RIFF" y contiene "WEBP"
+  return buffer.length > 12 && 
+         buffer[0] === 0x52 && // R
+         buffer[1] === 0x49 && // I
+         buffer[2] === 0x46 && // F
+         buffer[3] === 0x46 && // F
+         buffer[8] === 0x57 && // W
+         buffer[9] === 0x45 && // E
+         buffer[10] === 0x42 && // B
+         buffer[11] === 0x50;   // P
+};
+
+/**
+ * Detecta el formato de imagen del buffer
+ */
+const detectImageFormat = (buffer: Buffer): { valid: boolean; format: string; ext: string } => {
+  if (isValidJpeg(buffer)) return { valid: true, format: 'JPEG', ext: 'jpg' };
+  if (isValidPng(buffer)) return { valid: true, format: 'PNG', ext: 'png' };
+  if (isValidGif(buffer)) return { valid: true, format: 'GIF', ext: 'gif' };
+  if (isValidWebp(buffer)) return { valid: true, format: 'WEBP', ext: 'webp' };
+  return { valid: false, format: 'unknown', ext: 'bin' };
+};
+
+/**
  * Sube un archivo a Cloudinary desde un buffer
  * Usa archivo temporal para mayor compatibilidad
  */
@@ -51,27 +90,25 @@ export const uploadToCloudinary = async (
   folder: string = 'perfiles',
   mimetype: string = 'image/jpeg'
 ): Promise<UploadResult> => {
-  // Verificar que el buffer contiene una imagen válida
-  const isJpeg = isValidJpeg(buffer);
-  const isPng = isValidPng(buffer);
-  const firstBytes = buffer.slice(0, 10).toString('hex');
+  // Detectar formato de imagen del buffer
+  const imageInfo = detectImageFormat(buffer);
+  const firstBytes = buffer.slice(0, 12).toString('hex');
   
   console.log('Cloudinary upload: Verificando buffer', {
-    isJpeg,
-    isPng,
+    detected: imageInfo,
     firstBytes,
-    bufferLength: buffer.length
+    bufferLength: buffer.length,
+    mimetype
   });
 
-  if (!isJpeg && !isPng) {
-    console.error('Cloudinary upload: Buffer no contiene imagen válida', { firstBytes });
-    throw new Error('El archivo no es una imagen válida (JPEG/PNG)');
+  if (!imageInfo.valid) {
+    console.error('Cloudinary upload: Buffer no contiene imagen válida', { firstBytes, mimetype });
+    throw new Error('El archivo no es una imagen válida (JPEG/PNG/GIF/WEBP)');
   }
 
   // Crear archivo temporal con extensión correcta
   const tempDir = os.tmpdir();
-  const ext = isPng ? 'png' : 'jpg';
-  const tempFileName = `upload_${Date.now()}_${Math.random().toString(36).substring(7)}.${ext}`;
+  const tempFileName = `upload_${Date.now()}_${Math.random().toString(36).substring(7)}.${imageInfo.ext}`;
   const tempFilePath = path.join(tempDir, tempFileName);
 
   console.log('Cloudinary upload: Iniciando subida', {
@@ -79,7 +116,7 @@ export const uploadToCloudinary = async (
     mimetype,
     bufferSize: buffer.length,
     tempFilePath,
-    detectedFormat: isPng ? 'PNG' : 'JPEG'
+    detectedFormat: imageInfo.format
   });
 
   try {
