@@ -23,7 +23,11 @@ const app = express();
 app.set('trust proxy', true);
 
 // Middleware de seguridad
-app.use(helmet());
+// Configurar Helmet para permitir cross-origin en recursos estáticos
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+  crossOriginEmbedderPolicy: false
+}));
 app.use(compression());
 
 // CORS
@@ -67,9 +71,13 @@ if (!fs.existsSync(uploadsPath)) {
   fs.mkdirSync(path.join(uploadsPath, 'comprobantes'), { recursive: true });
 }
 
-// Servir archivos estáticos (uploads) - simplificado para mejor compatibilidad
+// Servir archivos estáticos (uploads) - configurado para CORS cross-origin
 app.use('/uploads', express.static(uploadsPath, {
   setHeaders: (res, filePath) => {
+    // Headers CORS necesarios para cross-origin
+    res.set('Access-Control-Allow-Origin', '*');
+    res.set('Cross-Origin-Resource-Policy', 'cross-origin');
+    
     // Headers para imágenes
     if (filePath.match(/\.(jpg|jpeg|png|gif|webp)$/i)) {
       res.set('Content-Type', `image/${path.extname(filePath).slice(1).toLowerCase()}`);
@@ -77,8 +85,6 @@ app.use('/uploads', express.static(uploadsPath, {
     } else {
       res.set('Cache-Control', 'public, max-age=3600');
     }
-    // Permitir CORS para imágenes
-    res.set('Access-Control-Allow-Origin', '*');
   },
   fallthrough: false
 }));
