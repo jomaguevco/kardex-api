@@ -52,9 +52,11 @@ if (config.oauth?.google?.clientId && config.oauth?.google?.clientSecret) {
 
       // Crear cliente asociado
       const cliente = await Cliente.create({
+        codigo: `CLI-${Date.now()}`,
         nombre: nombreCompleto,
         email: email,
         tipo_documento: 'DNI',
+        tipo_cliente: 'NATURAL',
         numero_documento: '00000000',
         telefono: '',
         direccion: ''

@@ -13,7 +13,9 @@ cloudinary.config({
 
 interface UploadResult {
   url: string;
+  secure_url: string;
   publicId: string;
+  public_id: string;
   format: string;
   width: number;
   height: number;
@@ -145,7 +147,9 @@ export const uploadToCloudinary = async (
 
     return {
       url: result.secure_url,
+      secure_url: result.secure_url,
       publicId: result.public_id,
+      public_id: result.public_id,
       format: result.format,
       width: result.width,
       height: result.height

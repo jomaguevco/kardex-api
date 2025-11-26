@@ -7,15 +7,14 @@ import crypto from 'crypto';
 
 // Función para generar JWT
 const generateToken = (usuario: any): string => {
-  return jwt.sign(
-    {
-      id: usuario.id,
-      nombre_usuario: usuario.nombre_usuario,
-      rol: usuario.rol
-    },
-    config.jwt.secret,
-    { expiresIn: config.jwt.expiresIn }
-  );
+  const payload = {
+    id: usuario.id,
+    nombre_usuario: usuario.nombre_usuario,
+    rol: usuario.rol
+  };
+  return jwt.sign(payload, config.jwt.secret, { 
+    expiresIn: config.jwt.expiresIn 
+  } as jwt.SignOptions);
 };
 
 // Iniciar autenticación con Google
@@ -133,8 +132,8 @@ export const unlinkOAuthAccount = async (req: Request, res: Response): Promise<v
     }
 
     await usuario.update({
-      proveedor_oauth: null,
-      oauth_id: null
+      proveedor_oauth: undefined,
+      oauth_id: undefined
     });
 
     res.json({
@@ -183,9 +182,11 @@ export const loginWithOAuthToken = async (req: Request, res: Response): Promise<
 
       // Crear cliente asociado
       const cliente = await Cliente.create({
+        codigo: `CLI-${Date.now()}`,
         nombre: name || email.split('@')[0],
         email: email,
         tipo_documento: 'DNI',
+        tipo_cliente: 'NATURAL',
         numero_documento: '00000000',
         telefono: '',
         direccion: ''
