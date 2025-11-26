@@ -31,22 +31,23 @@ export const uploadToCloudinary = async (
     console.log('Cloudinary upload: Iniciando subida', {
       folder,
       mimetype,
-      bufferSize: buffer.length,
-      base64Length: base64Image.length
+      bufferSize: buffer.length
     });
 
     const result: UploadApiResponse = await cloudinary.uploader.upload(base64Image, {
       folder: `kardex/${folder}`,
-      resource_type: 'auto',
+      resource_type: 'image', // Forzar tipo imagen
+      format: 'jpg', // Forzar formato de salida
       transformation: [
         { width: 500, height: 500, crop: 'limit' },
-        { quality: 'auto' }
+        { quality: 'auto:good' }
       ]
     });
 
     console.log('Cloudinary upload: Éxito', {
       publicId: result.public_id,
-      url: result.secure_url
+      url: result.secure_url,
+      format: result.format
     });
 
     return {
@@ -71,7 +72,14 @@ export const uploadToCloudinary = async (
  */
 export const deleteFromCloudinary = async (publicId: string): Promise<boolean> => {
   try {
-    const result = await cloudinary.uploader.destroy(publicId);
+    // Intentar eliminar como imagen primero
+    let result = await cloudinary.uploader.destroy(publicId, { resource_type: 'image' });
+    
+    // Si no se encontró como imagen, intentar como raw (para fotos antiguas)
+    if (result.result !== 'ok') {
+      result = await cloudinary.uploader.destroy(publicId, { resource_type: 'raw' });
+    }
+    
     return result.result === 'ok';
   } catch (error) {
     console.error('Error eliminando imagen de Cloudinary:', error);
