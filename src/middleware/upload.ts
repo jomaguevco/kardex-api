@@ -3,43 +3,12 @@ import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
 
-// Crear directorios de uploads si no existen
-const uploadsPerfilesDir = path.join(__dirname, '../../uploads/perfiles');
+// Crear directorios de uploads si no existen (para comprobantes que aún usan disco)
 const uploadsComprobantesDir = path.join(__dirname, '../../uploads/comprobantes');
-
-if (!fs.existsSync(uploadsPerfilesDir)) {
-  fs.mkdirSync(uploadsPerfilesDir, { recursive: true });
-}
 
 if (!fs.existsSync(uploadsComprobantesDir)) {
   fs.mkdirSync(uploadsComprobantesDir, { recursive: true });
 }
-
-// Configuración de almacenamiento para perfiles
-const storagePerfiles = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadsPerfilesDir);
-  },
-  filename: (req, file, cb) => {
-    // Generar nombre único usando timestamp y hash
-    const uniqueSuffix = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}`;
-    const ext = path.extname(file.originalname);
-    cb(null, `perfil-${uniqueSuffix}${ext}`);
-  }
-});
-
-// Configuración de almacenamiento para comprobantes
-const storageComprobantes = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadsComprobantesDir);
-  },
-  filename: (req, file, cb) => {
-    // Generar nombre único usando timestamp y hash
-    const uniqueSuffix = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}`;
-    const ext = path.extname(file.originalname);
-    cb(null, `comprobante-${uniqueSuffix}${ext}`);
-  }
-});
 
 // Filtro de archivos (solo imágenes)
 const fileFilter = (req: any, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
@@ -56,13 +25,26 @@ const fileFilter = (req: any, file: Express.Multer.File, cb: multer.FileFilterCa
   }
 };
 
-// Configurar multer para perfiles
+// Configurar multer para perfiles usando memoria (para Cloudinary)
 const upload = multer({
-  storage: storagePerfiles,
+  storage: multer.memoryStorage(), // Usar memoria para Cloudinary
   limits: {
     fileSize: 5 * 1024 * 1024 // 5MB
   },
   fileFilter
+});
+
+// Configuración de almacenamiento para comprobantes (mantener en disco local por ahora)
+const storageComprobantes = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, uploadsComprobantesDir);
+  },
+  filename: (req, file, cb) => {
+    // Generar nombre único usando timestamp y hash
+    const uniqueSuffix = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}`;
+    const ext = path.extname(file.originalname);
+    cb(null, `comprobante-${uniqueSuffix}${ext}`);
+  }
 });
 
 // Configurar multer para comprobantes

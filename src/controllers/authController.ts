@@ -8,6 +8,7 @@ import PasswordResetToken from '../models/PasswordResetToken';
 import { Cliente, ClienteUsuario } from '../models';
 import { getRolePermissions } from '../middleware/permissions';
 import sequelize from '../config/database';
+import { uploadToCloudinary, deleteFromCloudinary, extractPublicIdFromUrl, isCloudinaryConfigured } from '../services/cloudinaryService';
 
 export const login = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -426,7 +427,6 @@ export const uploadFotoPerfil = async (req: Request, res: Response): Promise<voi
 
     console.log('uploadFotoPerfil: Procesando archivo', {
       usuarioId,
-      filename: req.file.filename,
       originalname: req.file.originalname,
       mimetype: req.file.mimetype,
       size: req.file.size
@@ -442,16 +442,36 @@ export const uploadFotoPerfil = async (req: Request, res: Response): Promise<voi
       return;
     }
 
-    // Construir URL de la foto
-    const fotoUrl = `/uploads/perfiles/${req.file.filename}`;
+    // Verificar si Cloudinary está configurado
+    if (!isCloudinaryConfigured()) {
+      console.error('uploadFotoPerfil: Cloudinary no está configurado');
+      res.status(500).json({
+        success: false,
+        message: 'El servicio de almacenamiento de imágenes no está configurado'
+      });
+      return;
+    }
+
+    // Eliminar foto anterior de Cloudinary si existe
+    if (usuario.foto_perfil && usuario.foto_perfil.includes('cloudinary')) {
+      const oldPublicId = extractPublicIdFromUrl(usuario.foto_perfil);
+      if (oldPublicId) {
+        await deleteFromCloudinary(oldPublicId);
+        console.log('uploadFotoPerfil: Foto anterior eliminada de Cloudinary', { oldPublicId });
+      }
+    }
+
+    // Subir nueva foto a Cloudinary
+    const uploadResult = await uploadToCloudinary(req.file.buffer, 'perfiles');
+    const fotoUrl = uploadResult.url;
 
     // Actualizar foto de perfil
     await usuario.update({ foto_perfil: fotoUrl });
 
-    console.log('uploadFotoPerfil: Foto actualizada exitosamente', {
+    console.log('uploadFotoPerfil: Foto actualizada exitosamente en Cloudinary', {
       usuarioId,
       fotoUrl,
-      filename: req.file.filename
+      publicId: uploadResult.publicId
     });
 
     res.json({
@@ -497,20 +517,29 @@ export const eliminarFotoPerfil = async (req: Request, res: Response): Promise<v
       return;
     }
 
-    // Si hay una foto anterior, intentar eliminarla del sistema de archivos
+    // Si hay una foto anterior, intentar eliminarla
     if (usuario.foto_perfil) {
-      const fs = require('fs');
-      const path = require('path');
-      const fotoPath = path.join(__dirname, '../../uploads', usuario.foto_perfil.replace('/uploads/', ''));
-      
-      try {
-        if (fs.existsSync(fotoPath)) {
-          fs.unlinkSync(fotoPath);
-          console.log('eliminarFotoPerfil: Archivo eliminado del sistema de archivos', { fotoPath });
+      // Si es una URL de Cloudinary, eliminar de Cloudinary
+      if (usuario.foto_perfil.includes('cloudinary')) {
+        const publicId = extractPublicIdFromUrl(usuario.foto_perfil);
+        if (publicId) {
+          const deleted = await deleteFromCloudinary(publicId);
+          console.log('eliminarFotoPerfil: Foto eliminada de Cloudinary', { publicId, deleted });
         }
-      } catch (fileError) {
-        console.warn('eliminarFotoPerfil: Error al eliminar archivo físico (continuando)', fileError);
-        // Continuar aunque falle la eliminación del archivo
+      } else {
+        // Fallback: intentar eliminar del sistema de archivos local (para fotos antiguas)
+        const fs = require('fs');
+        const path = require('path');
+        const fotoPath = path.join(__dirname, '../../uploads', usuario.foto_perfil.replace('/uploads/', ''));
+        
+        try {
+          if (fs.existsSync(fotoPath)) {
+            fs.unlinkSync(fotoPath);
+            console.log('eliminarFotoPerfil: Archivo eliminado del sistema de archivos', { fotoPath });
+          }
+        } catch (fileError) {
+          console.warn('eliminarFotoPerfil: Error al eliminar archivo físico (continuando)', fileError);
+        }
       }
     }
 
