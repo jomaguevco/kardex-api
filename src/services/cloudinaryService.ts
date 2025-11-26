@@ -21,20 +21,32 @@ interface UploadResult {
  */
 export const uploadToCloudinary = async (
   buffer: Buffer,
-  folder: string = 'perfiles'
+  folder: string = 'perfiles',
+  mimetype: string = 'image/jpeg'
 ): Promise<UploadResult> => {
   try {
-    // Convertir buffer a base64 data URI
-    const base64Image = `data:image/jpeg;base64,${buffer.toString('base64')}`;
+    // Convertir buffer a base64 data URI con el MIME type correcto
+    const base64Image = `data:${mimetype};base64,${buffer.toString('base64')}`;
     
+    console.log('Cloudinary upload: Iniciando subida', {
+      folder,
+      mimetype,
+      bufferSize: buffer.length,
+      base64Length: base64Image.length
+    });
+
     const result: UploadApiResponse = await cloudinary.uploader.upload(base64Image, {
       folder: `kardex/${folder}`,
-      resource_type: 'image',
+      resource_type: 'auto',
       transformation: [
         { width: 500, height: 500, crop: 'limit' },
-        { quality: 'auto' },
-        { fetch_format: 'auto' }
+        { quality: 'auto' }
       ]
+    });
+
+    console.log('Cloudinary upload: Éxito', {
+      publicId: result.public_id,
+      url: result.secure_url
     });
 
     return {
@@ -45,7 +57,11 @@ export const uploadToCloudinary = async (
       height: result.height
     };
   } catch (error: any) {
-    console.error('Cloudinary upload error:', error);
+    console.error('Cloudinary upload error:', {
+      message: error.message,
+      error: error.error,
+      http_code: error.http_code
+    });
     throw new Error(`Error al subir imagen: ${error.message || 'Error desconocido'}`);
   }
 };

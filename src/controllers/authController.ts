@@ -462,7 +462,7 @@ export const uploadFotoPerfil = async (req: Request, res: Response): Promise<voi
     }
 
     // Subir nueva foto a Cloudinary
-    const uploadResult = await uploadToCloudinary(req.file.buffer, 'perfiles');
+    const uploadResult = await uploadToCloudinary(req.file.buffer, 'perfiles', req.file.mimetype);
     const fotoUrl = uploadResult.url;
 
     // Actualizar foto de perfil
