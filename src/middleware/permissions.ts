@@ -220,7 +220,7 @@ export const requireOwnership = (resourceField: string = 'usuario_id') => {
  * Obtiene todos los permisos de un rol
  */
 export const getRolePermissions = (role: UserRole): Record<Resource, Action[]> => {
-  return permissionsMatrix[role] || {};
+  return permissionsMatrix[role] || {} as Record<Resource, Action[]>;
 };
 
 /**

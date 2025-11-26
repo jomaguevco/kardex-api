@@ -5,7 +5,7 @@ import {
   getMiResena,
   eliminarResena
 } from '../controllers/resenaController';
-import { authMiddleware } from '../middleware/authMiddleware';
+import { authenticateToken as authMiddleware } from '../middleware/auth';
 
 const router = Router();
 

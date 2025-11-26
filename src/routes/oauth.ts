@@ -7,7 +7,7 @@ import {
   unlinkOAuthAccount,
   loginWithOAuthToken
 } from '../controllers/oauthController';
-import { authMiddleware } from '../middleware/authMiddleware';
+import { authenticateToken as authMiddleware } from '../middleware/auth';
 
 const router = Router();
 

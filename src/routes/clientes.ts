@@ -64,7 +64,7 @@ router.post('/register-lite', (req, res, next) => {
   // Si hay token de usuario, validar con authenticateToken
   const authHeader = req.headers['authorization'];
   if (authHeader && authHeader.startsWith('Bearer ')) {
-    return authenticateToken(req, res, next);
+    return authenticateToken(req as any, res, next);
   }
   // Si no, continuar y verificar token de chatbot en el controlador
   next();

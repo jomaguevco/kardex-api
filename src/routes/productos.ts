@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { authenticateToken } from '../middleware/auth';
 import { validate } from '../middleware/validation';
-import { upload } from '../middleware/upload';
+import upload from '../middleware/upload';
 import Joi from 'joi';
 import {
   getProductos,
