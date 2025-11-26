@@ -95,14 +95,12 @@ export const getMisCompras = async (req: Request, res: Response): Promise<void> 
  */
 export const getCatalogo = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { page = '1', limit = '20', search, categoria_id } = req.query;
+    const { page = '1', limit = '200', search, categoria_id } = req.query;
     const offset = (parseInt(page as string) - 1) * parseInt(limit as string);
 
     const whereClause: any = {
-      activo: true,
-      stock_actual: {
-        [Op.gt]: 0  // Solo productos con stock
-      }
+      activo: true
+      // Mostrar todos los productos, incluso sin stock (el frontend mostrará "Sin Stock")
     };
 
     if (search) {
