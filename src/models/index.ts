@@ -19,6 +19,7 @@ import Notificacion from './Notificacion';
 import ClienteUsuario from './ClienteUsuario';
 import Pedido from './Pedido';
 import DetallePedido from './DetallePedido';
+import Resena from './Resena';
 
 // Definir asociaciones
 // Usuario
@@ -115,6 +116,12 @@ Pedido.hasMany(DetallePedido, { foreignKey: 'pedido_id', as: 'detalles' });
 DetallePedido.belongsTo(Pedido, { foreignKey: 'pedido_id', as: 'pedido' });
 DetallePedido.belongsTo(Producto, { foreignKey: 'producto_id', as: 'producto' });
 
+// Resena
+Resena.belongsTo(Usuario, { foreignKey: 'usuario_id', as: 'usuario' });
+Resena.belongsTo(Producto, { foreignKey: 'producto_id', as: 'producto' });
+Usuario.hasMany(Resena, { foreignKey: 'usuario_id', as: 'resenas' });
+Producto.hasMany(Resena, { foreignKey: 'producto_id', as: 'resenas' });
+
 export {
   sequelize,
   Usuario,
@@ -136,5 +143,6 @@ export {
   Notificacion,
   ClienteUsuario,
   Pedido,
-  DetallePedido
+  DetallePedido,
+  Resena
 };

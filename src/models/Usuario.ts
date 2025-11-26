@@ -13,12 +13,14 @@ interface UsuarioAttributes {
   rol: 'ADMINISTRADOR' | 'VENDEDOR' | 'CLIENTE' | 'ALMACENERO' | 'CONTADOR';
   es_cliente_publico: boolean;
   activo: boolean;
+  proveedor_oauth?: string;
+  oauth_id?: string;
   fecha_ultimo_acceso?: Date;
   fecha_creacion?: Date;
   fecha_actualizacion?: Date;
 }
 
-interface UsuarioCreationAttributes extends Optional<UsuarioAttributes, 'id' | 'es_cliente_publico' | 'activo' | 'fecha_ultimo_acceso' | 'fecha_creacion' | 'fecha_actualizacion'> {}
+interface UsuarioCreationAttributes extends Optional<UsuarioAttributes, 'id' | 'es_cliente_publico' | 'activo' | 'proveedor_oauth' | 'oauth_id' | 'fecha_ultimo_acceso' | 'fecha_creacion' | 'fecha_actualizacion'> {}
 
 class Usuario extends Model<UsuarioAttributes, UsuarioCreationAttributes> implements UsuarioAttributes {
   public id!: number;
@@ -32,6 +34,8 @@ class Usuario extends Model<UsuarioAttributes, UsuarioCreationAttributes> implem
   public rol!: 'ADMINISTRADOR' | 'VENDEDOR' | 'CLIENTE' | 'ALMACENERO' | 'CONTADOR';
   public es_cliente_publico!: boolean;
   public activo!: boolean;
+  public proveedor_oauth?: string;
+  public oauth_id?: string;
   public fecha_ultimo_acceso?: Date;
   public readonly fecha_creacion!: Date;
   public readonly fecha_actualizacion!: Date;
@@ -90,6 +94,16 @@ Usuario.init(
       type: DataTypes.BOOLEAN,
       allowNull: false,
       defaultValue: true
+    },
+    proveedor_oauth: {
+      type: DataTypes.STRING(50),
+      allowNull: true,
+      comment: 'Proveedor de autenticación OAuth (google, microsoft, apple)'
+    },
+    oauth_id: {
+      type: DataTypes.STRING(255),
+      allowNull: true,
+      comment: 'ID único del usuario en el proveedor OAuth'
     },
     fecha_ultimo_acceso: {
       type: DataTypes.DATE,

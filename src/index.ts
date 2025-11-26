@@ -16,6 +16,7 @@ import Usuario from './models/Usuario';
 import { seedInitialData } from './scripts/seedInitialData';
 import { fixProductosTable } from './scripts/fixProductosTable';
 import eventBus from './utils/eventBus';
+import passport from './config/passport';
 
 const app = express();
 
@@ -58,6 +59,9 @@ if (config.nodeEnv === 'development') {
 // Body parsing
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// Inicializar Passport
+app.use(passport.initialize());
 
 // Servir archivos estáticos (uploads)
 // Usar ruta absoluta para que funcione tanto en desarrollo como en producción
@@ -258,6 +262,66 @@ const startServer = async () => {
       if (!error.message.includes('already exists')) {
         console.warn('⚠️ Advertencia al crear tabla password_reset_tokens:', error.message);
       }
+    }
+
+    // Verificar/crear tabla resenas si no existe
+    try {
+      await sequelize.query(`
+        CREATE TABLE IF NOT EXISTS resenas (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          producto_id INT NOT NULL,
+          usuario_id INT NOT NULL,
+          puntuacion INT NOT NULL CHECK (puntuacion >= 1 AND puntuacion <= 5),
+          comentario TEXT,
+          fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          FOREIGN KEY (producto_id) REFERENCES productos(id) ON DELETE CASCADE,
+          FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+          UNIQUE KEY unique_resena (producto_id, usuario_id),
+          INDEX idx_producto_id (producto_id),
+          INDEX idx_usuario_id (usuario_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      console.log('✅ Tabla resenas verificada/creada');
+    } catch (error: any) {
+      if (!error.message.includes('already exists')) {
+        console.warn('⚠️ Advertencia al crear tabla resenas:', error.message);
+      }
+    }
+
+    // Agregar columnas de OAuth a usuarios si no existen
+    try {
+      const [columns]: any = await sequelize.query(`
+        SELECT COLUMN_NAME 
+        FROM INFORMATION_SCHEMA.COLUMNS 
+        WHERE TABLE_SCHEMA = DATABASE() 
+          AND TABLE_NAME = 'usuarios' 
+          AND COLUMN_NAME IN ('proveedor_oauth', 'oauth_id')
+      `);
+
+      const hasProveedorOauth = columns.some((col: any) => col.COLUMN_NAME === 'proveedor_oauth');
+      const hasOauthId = columns.some((col: any) => col.COLUMN_NAME === 'oauth_id');
+
+      if (!hasProveedorOauth) {
+        await sequelize.query(`
+          ALTER TABLE usuarios ADD COLUMN proveedor_oauth VARCHAR(50) NULL 
+          COMMENT 'Proveedor de autenticación OAuth (google, microsoft, apple)'
+        `);
+        console.log('✅ Columna proveedor_oauth agregada a usuarios');
+      }
+
+      if (!hasOauthId) {
+        await sequelize.query(`
+          ALTER TABLE usuarios ADD COLUMN oauth_id VARCHAR(255) NULL 
+          COMMENT 'ID único del usuario en el proveedor OAuth'
+        `);
+        console.log('✅ Columna oauth_id agregada a usuarios');
+      }
+
+      if (hasProveedorOauth && hasOauthId) {
+        console.log('✅ Columnas OAuth ya existen en usuarios');
+      }
+    } catch (error: any) {
+      console.warn('⚠️ Advertencia al agregar columnas OAuth:', error.message);
     }
 
     // Crear usuario admin si no existe

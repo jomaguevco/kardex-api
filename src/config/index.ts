@@ -83,6 +83,20 @@ export const config = {
   upload: {
     maxFileSize: parseInt(process.env.MAX_FILE_SIZE || '10485760'),
     path: process.env.UPLOAD_PATH || 'uploads'
+  },
+  
+  oauth: {
+    google: {
+      clientId: process.env.GOOGLE_CLIENT_ID || '',
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
+      callbackURL: process.env.GOOGLE_CALLBACK_URL || '/api/auth/google/callback'
+    },
+    microsoft: {
+      clientId: process.env.MICROSOFT_CLIENT_ID || '',
+      clientSecret: process.env.MICROSOFT_CLIENT_SECRET || '',
+      callbackURL: process.env.MICROSOFT_CALLBACK_URL || '/api/auth/microsoft/callback'
+    },
+    frontendURL: process.env.FRONTEND_URL || 'http://localhost:3000'
   }
 };
 
