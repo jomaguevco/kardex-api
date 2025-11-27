@@ -201,6 +201,15 @@ class NotificacionService {
     await notificacion.destroy();
   }
 
+  async eliminarTodas(usuarioId: number): Promise<number> {
+    const eliminadas = await Notificacion.destroy({
+      where: {
+        usuario_id: usuarioId
+      }
+    });
+    return eliminadas;
+  }
+
   async crearNotificacion(data: {
     usuario_id: number;
     tipo: 'STOCK_BAJO' | 'COMPRA_PENDIENTE' | 'VENTA_PENDIENTE' | 'TRANSACCION' | 'SISTEMA';

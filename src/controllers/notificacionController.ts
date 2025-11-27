@@ -44,8 +44,8 @@ export const getResumen = async (req: Request, res: Response): Promise<void> => 
       return;
     }
 
-    // Generar notificaciones automáticas antes de obtener el resumen
-    await notificacionService.generarNotificacionesAutomaticas(usuarioId);
+    // NO generar notificaciones automáticas aquí - solo se generan cuando ocurren eventos reales
+    // Esto evita que las notificaciones se regeneren constantemente después de marcarlas como leídas
 
     const resumen = await notificacionService.obtenerResumen(usuarioId);
 
@@ -137,6 +137,32 @@ export const eliminarNotificacion = async (req: Request, res: Response): Promise
     res.status(error.message === 'Notificación no encontrada' ? 404 : 500).json({
       success: false,
       message: error.message || 'Error interno del servidor'
+    });
+  }
+};
+
+export const eliminarTodasLasNotificaciones = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const usuarioId = (req as any).user?.id;
+    if (!usuarioId) {
+      res.status(401).json({
+        success: false,
+        message: 'No autenticado'
+      });
+      return;
+    }
+
+    const eliminadas = await notificacionService.eliminarTodas(usuarioId);
+
+    res.json({
+      success: true,
+      message: `${eliminadas} notificaciones eliminadas`
+    });
+  } catch (error) {
+    console.error('Error al eliminar todas las notificaciones:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error interno del servidor'
     });
   }
 };
