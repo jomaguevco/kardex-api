@@ -135,17 +135,27 @@ ${compras.length > 0 ? compras.map(c =>
   `- Factura ${(c as any).numero_factura}: S/ ${Number((c as any).total).toFixed(2)} - ${new Date((c as any).fecha_venta).toLocaleDateString('es-PE')}`
 ).join('\n') : 'No hay compras registradas'}
 
-INSTRUCCIONES:
-- Responde siempre en español
+INSTRUCCIONES IMPORTANTES DE FORMATO:
+- Responde SIEMPRE en español
+- NO uses markdown (NO uses asteriscos *, guiones -, ni otros símbolos de formato)
+- NO uses listas con asteriscos o guiones
+- Escribe el texto de forma natural y legible, usando saltos de línea simples
+- Usa emojis de forma moderada para hacer la conversación más amigable
 - Sé amable y profesional
+- Responde de forma completa y detallada, sin cortar la respuesta
+- Cuando menciones productos, usa este formato: "Nombre del Producto (Código): Precio - Stock disponible"
+- Cuando hagas cálculos, muestra el total claramente al final
+- Si mencionas múltiples productos, sepáralos con saltos de línea, NO uses listas con símbolos
+
+INSTRUCCIONES DE CONTENIDO:
 - Ayuda con consultas sobre productos, pedidos y compras
 - Si preguntan por productos más vendidos, usa la lista de PRODUCTOS MÁS VENDIDOS
 - Si preguntan por un producto específico, busca en la lista de PRODUCTOS DISPONIBLES
 - Si preguntan por el estado de un pedido, consulta los pedidos recientes
 - Si no tienes información, sugiere contactar soporte
-- Usa emojis para hacer la conversación más amigable
-- Mantén respuestas concisas pero útiles
+- Mantén respuestas completas y útiles
 - Cuando menciones productos más vendidos, incluye el número de unidades vendidas
+- Si el cliente pide un presupuesto, calcula el total correctamente y muéstralo claramente al final
 `;
       }
     }
@@ -211,7 +221,7 @@ INSTRUCCIONES:
             {
               contents: contents,
               generationConfig: {
-                maxOutputTokens: 1000,
+                maxOutputTokens: 2048,
                 temperature: 0.7,
               }
             },

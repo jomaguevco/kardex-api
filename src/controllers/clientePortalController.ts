@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { Venta, DetalleVenta, Producto, Cliente, ClienteUsuario, Usuario } from '../models';
+import Pedido from '../models/Pedido';
 import { Op } from 'sequelize';
 import sequelize from '../config/database';
 
@@ -317,6 +318,33 @@ export const getEstadoCuenta = async (req: Request, res: Response): Promise<void
       raw: false
     });
 
+    // Contar pedidos activos (estados que no son COMPLETADO ni CANCELADO)
+    const pedidosActivos = await Pedido.count({
+      where: {
+        cliente_id: clienteUsuario.cliente_id,
+        estado: {
+          [Op.notIn]: ['COMPLETADO', 'CANCELADO']
+        }
+      } as any
+    });
+
+    // Contar productos únicos comprados
+    const productosUnicos = await DetalleVenta.count({
+      include: [
+        {
+          model: Venta,
+          as: 'venta',
+          where: {
+            cliente_id: clienteUsuario.cliente_id,
+            estado: 'PROCESADA'
+          } as any,
+          attributes: []
+        }
+      ],
+      distinct: true,
+      col: 'producto_id'
+    });
+
     res.json({
       success: true,
       data: {
@@ -324,6 +352,8 @@ export const getEstadoCuenta = async (req: Request, res: Response): Promise<void
         cliente: clienteUsuario.cliente,
         totalCompras: totalCompras,
         totalGastado: Number(totalGastado),
+        pedidosActivos: pedidosActivos,
+        productosUnicos: productosUnicos,
         comprasPorMes: comprasPorMes.map((m: any) => ({
           mes: m.mes,
           cantidad: Number(m.cantidad),
