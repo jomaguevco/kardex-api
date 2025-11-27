@@ -3,7 +3,7 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 import { Producto, Venta, DetalleVenta, Cliente, ClienteUsuario } from '../models';
 import Pedido from '../models/Pedido';
 import DetallePedido from '../models/DetallePedido';
-import { Op } from 'sequelize';
+import { Op, QueryTypes } from 'sequelize';
 import sequelize from '../config/database';
 
 // Inicializar Gemini
@@ -69,7 +69,7 @@ export const chat = async (req: Request, res: Response): Promise<void> => {
           ORDER BY total_vendido DESC
           LIMIT 10
         `, {
-          type: sequelize.QueryTypes.SELECT
+          type: QueryTypes.SELECT
         }) as any[];
 
         // Obtener pedidos del cliente (últimos 5)
