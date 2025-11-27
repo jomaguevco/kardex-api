@@ -17,6 +17,7 @@ import ajustesInventarioRoutes from './ajustesInventario';
 import resenaRoutes from './resenaRoutes';
 import oauthRoutes from './oauth';
 import emailRoutes from './email';
+import geminiRoutes from './gemini';
 
 const router = Router();
 
@@ -38,6 +39,7 @@ router.use('/ajustes-inventario', ajustesInventarioRoutes);
 router.use('/resenas', resenaRoutes);
 router.use('/oauth', oauthRoutes);
 router.use('/email', emailRoutes);
+router.use('/gemini', geminiRoutes);
 
 // Ruta de salud del servidor
 router.get('/health', (req, res) => {
