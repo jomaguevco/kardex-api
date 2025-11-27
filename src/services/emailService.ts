@@ -49,13 +49,21 @@ class EmailService {
    * Enviar un email
    */
   async sendEmail(options: EmailOptions): Promise<EmailResult> {
+    console.log('📧 ============ INTENTO DE ENVÍO DE EMAIL ============');
+    console.log('📧 Destinatario:', options.to);
+    console.log('📧 Asunto:', options.subject);
+    console.log('📧 GMAIL_USER configurado:', process.env.GMAIL_USER ? `Sí (${process.env.GMAIL_USER})` : 'NO');
+    console.log('📧 GMAIL_APP_PASSWORD configurado:', process.env.GMAIL_APP_PASSWORD ? 'Sí (*****)' : 'NO');
+    
     try {
       // Verificar que el servicio esté configurado
       if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
-        console.warn('⚠️ Email no enviado: GMAIL_USER o GMAIL_APP_PASSWORD no configurados');
+        console.error('❌ Email NO enviado: GMAIL_USER o GMAIL_APP_PASSWORD no configurados');
+        console.log('📧 ============ FIN INTENTO (FALLO CONFIG) ============');
         return { success: false, error: 'Servicio de email no configurado' };
       }
 
+      console.log('📧 Enviando email via Gmail SMTP...');
       const info = await transporter.sendMail({
         from: `"${this.fromName}" <${this.fromEmail}>`,
         to: options.to,
@@ -64,10 +72,14 @@ class EmailService {
         attachments: options.attachments
       });
 
-      console.log(`📧 Email enviado a ${options.to}: ${info.messageId}`);
+      console.log(`✅ Email ENVIADO exitosamente a ${options.to}`);
+      console.log('✅ MessageId:', info.messageId);
+      console.log('📧 ============ FIN INTENTO (ÉXITO) ============');
       return { success: true, messageId: info.messageId };
     } catch (error: any) {
-      console.error('Error enviando email:', error);
+      console.error('❌ ERROR enviando email:', error.message);
+      console.error('❌ Error completo:', error);
+      console.log('📧 ============ FIN INTENTO (ERROR) ============');
       return { success: false, error: error.message };
     }
   }

@@ -546,11 +546,23 @@ export const crearPedidoYpagar = async (req: Request, res: Response): Promise<vo
     await transaction.commit();
 
     // Enviar email de confirmación de pedido (no bloqueante)
+    console.log('📧 [crearPedidoYpagar] Buscando cliente para enviar email de confirmación...');
+    console.log('📧 [crearPedidoYpagar] Usuario ID:', usuarioId);
+    
     const clienteParaEmail = await ClienteUsuario.findOne({
       where: { usuario_id: usuarioId },
       include: [{ model: Cliente, as: 'cliente' }]
     });
+    
+    console.log('📧 [crearPedidoYpagar] ClienteUsuario encontrado:', clienteParaEmail ? 'Sí' : 'No');
+    if (clienteParaEmail) {
+      console.log('📧 [crearPedidoYpagar] Cliente asociado:', clienteParaEmail.cliente ? 'Sí' : 'No');
+      console.log('📧 [crearPedidoYpagar] Email del cliente:', clienteParaEmail.cliente?.email || 'NO TIENE EMAIL');
+      console.log('📧 [crearPedidoYpagar] Nombre del cliente:', clienteParaEmail.cliente?.nombre || 'Sin nombre');
+    }
+    
     if (clienteParaEmail?.cliente?.email) {
+      console.log('📧 [crearPedidoYpagar] ✅ Condiciones cumplidas, enviando email de confirmación...');
       const productosEmail = detallesValidados.map((det: any) => ({
         nombre: detalles.find((d: any) => d.producto_id === det.producto_id)?.nombre || `Producto ${det.producto_id}`,
         cantidad: det.cantidad,
@@ -563,7 +575,9 @@ export const crearPedidoYpagar = async (req: Request, res: Response): Promise<vo
         productosEmail,
         total,
         metodo_pago.toUpperCase()
-      ).catch(err => console.error('Error enviando email de confirmación de pedido:', err));
+      ).catch(err => console.error('❌ [crearPedidoYpagar] Error enviando email de confirmación de pedido:', err));
+    } else {
+      console.log('📧 [crearPedidoYpagar] ❌ NO se enviará email - Cliente sin email o no encontrado');
     }
 
     // Cargar el pedido completo con relaciones
@@ -1734,10 +1748,17 @@ export const marcarComoEnCamino = async (req: Request, res: Response): Promise<v
       include: [
         {
           model: Cliente,
-          as: 'cliente'
+          as: 'cliente',
+          attributes: ['id', 'nombre', 'email', 'telefono', 'numero_documento'] // Incluir explícitamente email
         }
       ]
     });
+
+    console.log('📧 [marcarComoEnCamino] Pedido cargado, cliente:', pedido?.cliente ? JSON.stringify({
+      id: pedido.cliente.id,
+      nombre: pedido.cliente.nombre,
+      email: pedido.cliente.email
+    }) : 'No tiene cliente asociado');
 
     if (!pedido) {
       res.status(404).json({
@@ -1775,14 +1796,23 @@ export const marcarComoEnCamino = async (req: Request, res: Response): Promise<v
     }
 
     // Enviar email de cambio de estado (no bloqueante)
+    console.log('📧 [marcarComoEnCamino] Verificando datos para envío de email...');
+    console.log('📧 [marcarComoEnCamino] Pedido ID:', pedido.id);
+    console.log('📧 [marcarComoEnCamino] Pedido tiene cliente?:', pedido.cliente ? 'Sí' : 'No');
+    console.log('📧 [marcarComoEnCamino] Cliente email:', pedido.cliente?.email || 'NO TIENE EMAIL');
+    console.log('📧 [marcarComoEnCamino] Cliente nombre:', pedido.cliente?.nombre || 'Sin nombre');
+    
     if (pedido.cliente?.email) {
+      console.log('📧 [marcarComoEnCamino] ✅ Condiciones cumplidas, enviando email de estado EN_CAMINO...');
       emailService.sendOrderStatusUpdate(
         pedido.cliente.email,
         pedido.cliente.nombre,
         pedido.id,
         'EN_ENVIO',
         'Tu pedido ha sido despachado y está en camino.'
-      ).catch(err => console.error('Error enviando email de estado de pedido:', err));
+      ).catch(err => console.error('❌ [marcarComoEnCamino] Error enviando email de estado de pedido:', err));
+    } else {
+      console.log('📧 [marcarComoEnCamino] ❌ NO se enviará email - Cliente sin email o no encontrado');
     }
 
     res.json({
@@ -1861,11 +1891,18 @@ export const marcarComoEntregado = async (req: Request, res: Response): Promise<
         },
         {
           model: Cliente,
-          as: 'cliente'
+          as: 'cliente',
+          attributes: ['id', 'nombre', 'email', 'telefono', 'numero_documento'] // Incluir explícitamente email
         }
       ],
       transaction
     });
+
+    console.log('📧 [marcarComoEntregado] Pedido cargado, cliente:', pedido?.cliente ? JSON.stringify({
+      id: pedido.cliente.id,
+      nombre: pedido.cliente.nombre,
+      email: pedido.cliente.email
+    }) : 'No tiene cliente asociado');
 
     if (!pedido) {
       await transaction.rollback();
@@ -2065,14 +2102,23 @@ export const marcarComoEntregado = async (req: Request, res: Response): Promise<
     await transaction.commit();
 
     // Enviar email de pedido entregado (no bloqueante)
+    console.log('📧 [marcarComoEntregado] Verificando datos para envío de email...');
+    console.log('📧 [marcarComoEntregado] Pedido ID:', pedido.id);
+    console.log('📧 [marcarComoEntregado] Pedido tiene cliente?:', pedido.cliente ? 'Sí' : 'No');
+    console.log('📧 [marcarComoEntregado] Cliente email:', pedido.cliente?.email || 'NO TIENE EMAIL');
+    console.log('📧 [marcarComoEntregado] Cliente nombre:', pedido.cliente?.nombre || 'Sin nombre');
+    
     if (pedido.cliente?.email) {
+      console.log('📧 [marcarComoEntregado] ✅ Condiciones cumplidas, enviando email de ENTREGADO...');
       emailService.sendOrderStatusUpdate(
         pedido.cliente.email,
         pedido.cliente.nombre,
         pedido.id,
         'ENTREGADO',
         `Tu pedido ha sido entregado. Factura: ${numeroFactura}`
-      ).catch(err => console.error('Error enviando email de entrega:', err));
+      ).catch(err => console.error('❌ [marcarComoEntregado] Error enviando email de entrega:', err));
+    } else {
+      console.log('📧 [marcarComoEntregado] ❌ NO se enviará email - Cliente sin email o no encontrado');
     }
 
     console.log('marcarComoEntregado - Pedido entregado y venta generada exitosamente:', {
