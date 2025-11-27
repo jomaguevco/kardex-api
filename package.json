@@ -17,7 +17,7 @@
     "seed:kardex": "ts-node src/scripts/seedKardexMovimientos.ts"
   },
   "dependencies": {
-    "@google/generative-ai": "^0.21.0",
+    "@google/generative-ai": "^1.0.0",
     "@types/nodemailer": "^7.0.4",
     "bcryptjs": "^2.4.3",
     "cloudinary": "^2.0.0",

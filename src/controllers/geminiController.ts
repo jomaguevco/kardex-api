@@ -7,6 +7,8 @@ import { Op, QueryTypes } from 'sequelize';
 import sequelize from '../config/database';
 
 // Inicializar Gemini
+// Nota: El SDK puede usar v1beta por defecto, pero los modelos pueden estar en v1
+// Si hay problemas, verifica la versión del SDK y los modelos disponibles
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
 interface ChatMessage {
@@ -157,8 +159,9 @@ INSTRUCCIONES:
     }
 
     // Configurar el modelo
-    // Nota: Los modelos disponibles dependen de la versión de la API y la región
-    // Si un modelo no funciona, verifica que la API key tenga acceso a ese modelo
+    // El SDK @google/generative-ai v0.21.0 usa v1beta por defecto
+    // Los modelos disponibles pueden variar. Intentamos con modelos comunes
+    // Si todos fallan, puede ser necesario actualizar el SDK o verificar la API key
     const model = genAI.getGenerativeModel({ 
       model: 'gemini-1.5-flash',
       generationConfig: {
@@ -221,13 +224,22 @@ INSTRUCCIONES:
         error: geminiError
       });
 
-      // Si el modelo no está disponible, intentar con otro modelo como fallback
+      // Si el modelo no está disponible, el problema puede ser:
+      // 1. El SDK está usando v1beta y los modelos no están disponibles ahí
+      // 2. La API key no tiene acceso a esos modelos
+      // 3. Necesita actualizar el SDK a una versión más reciente
       if (geminiError?.status === 404 && geminiError?.message?.includes('not found')) {
-        console.warn('Modelo gemini-1.5-flash no disponible, intentando con gemini-pro como fallback');
+        console.error('❌ Modelo no disponible. Posibles causas:');
+        console.error('1. El SDK está usando v1beta y los modelos no están disponibles');
+        console.error('2. La API key no tiene acceso a los modelos');
+        console.error('3. Necesita actualizar @google/generative-ai a una versión más reciente');
+        console.error('Error completo:', geminiError?.message);
         
+        // Intentar con modelo alternativo como último recurso
         try {
+          console.log('Intentando con modelo alternativo: gemini-1.5-pro');
           const fallbackModel = genAI.getGenerativeModel({ 
-            model: 'gemini-pro',
+            model: 'gemini-1.5-pro',
             generationConfig: {
               maxOutputTokens: 1000,
               temperature: 0.7,
@@ -248,6 +260,7 @@ INSTRUCCIONES:
           const fallbackText = fallbackResponse.text();
 
           if (fallbackText && fallbackText.trim() !== '') {
+            console.log('✅ Modelo alternativo funcionó');
             res.json({
               success: true,
               data: {
@@ -258,8 +271,7 @@ INSTRUCCIONES:
             return;
           }
         } catch (fallbackError: any) {
-          console.error('Error con modelo fallback:', fallbackError);
-          // Continuar con el manejo de error original
+          console.error('❌ Modelo alternativo también falló:', fallbackError?.message);
         }
       }
 
