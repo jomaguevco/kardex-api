@@ -1,0 +1,15 @@
+# Configuración de Nixpacks para Railway
+# Forzar instalación de devDependencies para TypeScript
+
+[phases.setup]
+nixPkgs = ["nodejs_20"]
+
+[phases.install]
+cmds = ["npm ci --include=dev"]
+
+[phases.build]
+cmds = ["npm run build"]
+
+[start]
+cmd = "npm start"
+
