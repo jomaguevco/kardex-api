@@ -156,9 +156,11 @@ INSTRUCCIONES:
       return;
     }
 
-    // Configurar el modelo - usar gemini-1.5-pro-latest que está disponible en v1beta
+    // Configurar el modelo
+    // Nota: Los modelos disponibles dependen de la versión de la API y la región
+    // Si un modelo no funciona, verifica que la API key tenga acceso a ese modelo
     const model = genAI.getGenerativeModel({ 
-      model: 'gemini-1.5-pro-latest',
+      model: 'gemini-1.5-flash',
       generationConfig: {
         maxOutputTokens: 1000,
         temperature: 0.7,
@@ -219,6 +221,48 @@ INSTRUCCIONES:
         error: geminiError
       });
 
+      // Si el modelo no está disponible, intentar con otro modelo como fallback
+      if (geminiError?.status === 404 && geminiError?.message?.includes('not found')) {
+        console.warn('Modelo gemini-1.5-flash no disponible, intentando con gemini-pro como fallback');
+        
+        try {
+          const fallbackModel = genAI.getGenerativeModel({ 
+            model: 'gemini-pro',
+            generationConfig: {
+              maxOutputTokens: 1000,
+              temperature: 0.7,
+            },
+          });
+
+          let fallbackResult;
+          if (chatHistory.length > 0) {
+            const chat = fallbackModel.startChat({
+              history: chatHistory,
+            });
+            fallbackResult = await chat.sendMessage(prompt);
+          } else {
+            fallbackResult = await fallbackModel.generateContent(prompt);
+          }
+
+          const fallbackResponse = await fallbackResult.response;
+          const fallbackText = fallbackResponse.text();
+
+          if (fallbackText && fallbackText.trim() !== '') {
+            res.json({
+              success: true,
+              data: {
+                message: fallbackText,
+                role: 'model'
+              }
+            });
+            return;
+          }
+        } catch (fallbackError: any) {
+          console.error('Error con modelo fallback:', fallbackError);
+          // Continuar con el manejo de error original
+        }
+      }
+
       // Mensajes de error más específicos
       let errorMessage = 'Error al procesar la consulta con el asistente';
       
@@ -228,6 +272,8 @@ INSTRUCCIONES:
         errorMessage = 'Límite de consultas alcanzado. Por favor intenta más tarde.';
       } else if (geminiError?.message?.includes('safety')) {
         errorMessage = 'La consulta fue bloqueada por filtros de seguridad. Por favor reformula tu pregunta.';
+      } else if (geminiError?.status === 404) {
+        errorMessage = 'El modelo de IA no está disponible. Por favor contacta a soporte para verificar la configuración.';
       }
 
       res.status(500).json({
