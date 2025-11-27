@@ -158,10 +158,14 @@ export const getFacturaPDF = async (req: Request, res: Response): Promise<void> 
       return;
     }
 
+    // Asegurar que el buffer sea un Buffer válido
+    const buffer = Buffer.isBuffer(pdfBuffer) ? pdfBuffer : Buffer.from(pdfBuffer);
+
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="factura-${venta.numero_factura}.pdf"`);
-    res.setHeader('Content-Length', pdfBuffer.length.toString());
-    res.send(pdfBuffer);
+    res.setHeader('Content-Length', buffer.length.toString());
+    res.setHeader('Cache-Control', 'no-cache');
+    res.send(buffer);
   } catch (error) {
     console.error('Error al generar PDF de factura:', error);
     res.status(500).json({
