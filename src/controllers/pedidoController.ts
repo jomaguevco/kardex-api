@@ -1873,67 +1873,68 @@ export const marcarComoEntregado = async (req: Request, res: Response): Promise<
       // No bloquear, pero registrar advertencia - algunos pedidos desde WhatsApp pueden tener método PENDIENTE
     }
 
-    // Generar número de factura para la venta
+    // Generar número de factura para la venta con reintentos
     const fecha = new Date();
     const año = fecha.getFullYear();
     const mes = String(fecha.getMonth() + 1).padStart(2, '0');
     const prefijoFecha = `${año}${mes}`; // YYYYMM (ej: 202511)
     
-    // Buscar el último correlativo ordenando por numero_factura DESC para obtener el más alto
-    const ultimaVenta = await Venta.findOne({
+    console.log('marcarComoEntregado - Generando número de factura para prefijo:', prefijoFecha);
+    
+    // Buscar TODAS las ventas del mes y obtener el máximo correlativo
+    const ventasDelMes = await Venta.findAll({
       where: {
         numero_factura: {
           [Op.like]: `F001-${prefijoFecha}%`
         }
       } as any,
-      order: [['numero_factura', 'DESC']],
+      attributes: ['numero_factura'],
       transaction,
-      lock: transaction.LOCK.UPDATE // Bloquear para evitar condiciones de carrera
+      raw: true
     });
 
-    let correlativo = 1;
-    if (ultimaVenta && ultimaVenta.numero_factura) {
-      const partes = ultimaVenta.numero_factura.split('-');
+    // Extraer todos los correlativos existentes
+    const correlativosExistentes = ventasDelMes.map((v: any) => {
+      const partes = v.numero_factura.split('-');
       if (partes.length >= 2) {
-        // El formato es F001-202511000001 donde la segunda parte es YYYYMM + correlativo
-        const segundaParte = partes[1]; // "202511000001"
-        // Extraer los últimos 6 dígitos que son el correlativo
+        const segundaParte = partes[1];
         const correlativoStr = segundaParte.substring(segundaParte.length - 6);
-        const correlativoNum = parseInt(correlativoStr, 10);
-        if (!isNaN(correlativoNum)) {
-          correlativo = correlativoNum + 1;
-        }
+        return parseInt(correlativoStr, 10);
       }
-    }
+      return 0;
+    }).filter((n: number) => !isNaN(n));
 
-    // Verificar que el número no exista ya (doble seguridad)
-    let numeroFactura = `F001-${prefijoFecha}${String(correlativo).padStart(6, '0')}`;
-    const existeNumero = await Venta.findOne({
-      where: { numero_factura: numeroFactura },
-      transaction
-    });
+    // Encontrar el máximo correlativo y usar el siguiente
+    const maxCorrelativo = correlativosExistentes.length > 0 ? Math.max(...correlativosExistentes) : 0;
+    let correlativo = maxCorrelativo + 1;
     
-    if (existeNumero) {
-      // Si existe, buscar el máximo correlativo real de toda la tabla para este mes
-      const maxVenta = await Venta.findOne({
-        where: {
-          numero_factura: {
-            [Op.like]: `F001-${prefijoFecha}%`
-          }
-        } as any,
-        order: [['numero_factura', 'DESC']],
+    console.log('marcarComoEntregado - Correlativos existentes:', correlativosExistentes.length, 'Max:', maxCorrelativo, 'Nuevo:', correlativo);
+
+    // Generar número de factura único con loop de reintentos
+    let numeroFactura = `F001-${prefijoFecha}${String(correlativo).padStart(6, '0')}`;
+    let intentos = 0;
+    const maxIntentos = 10;
+    
+    while (intentos < maxIntentos) {
+      const existeNumero = await Venta.findOne({
+        where: { numero_factura: numeroFactura },
         transaction
       });
       
-      if (maxVenta && maxVenta.numero_factura) {
-        const partes = maxVenta.numero_factura.split('-');
-        if (partes.length >= 2) {
-          const segundaParte = partes[1];
-          const correlativoStr = segundaParte.substring(segundaParte.length - 6);
-          correlativo = parseInt(correlativoStr, 10) + 1;
-        }
+      if (!existeNumero) {
+        console.log('marcarComoEntregado - Número de factura disponible:', numeroFactura);
+        break;
       }
+      
+      // Si existe, incrementar correlativo y reintentar
+      correlativo++;
       numeroFactura = `F001-${prefijoFecha}${String(correlativo).padStart(6, '0')}`;
+      intentos++;
+      console.log('marcarComoEntregado - Reintento', intentos, '- Nuevo número:', numeroFactura);
+    }
+    
+    if (intentos >= maxIntentos) {
+      throw new Error('No se pudo generar un número de factura único después de múltiples intentos');
     }
 
     // Crear venta a partir del pedido
