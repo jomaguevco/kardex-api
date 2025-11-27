@@ -5,11 +5,12 @@ import Pedido from '../models/Pedido';
 import DetallePedido from '../models/DetallePedido';
 import { Op, QueryTypes } from 'sequelize';
 import sequelize from '../config/database';
+import axios from 'axios';
 
 // Inicializar Gemini
-// Nota: El SDK puede usar v1beta por defecto, pero los modelos pueden estar en v1
-// Si hay problemas, verifica la versión del SDK y los modelos disponibles
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
+const GEMINI_API_URL = 'https://generativelanguage.googleapis.com/v1';
 
 interface ChatMessage {
   role: 'user' | 'model';
@@ -158,24 +159,15 @@ INSTRUCCIONES:
       return;
     }
 
-    // Configurar el modelo
-    // El SDK @google/generative-ai v0.21.0 usa v1beta por defecto
-    // Los modelos disponibles pueden variar. Intentamos con modelos comunes
-    // Si todos fallan, puede ser necesario actualizar el SDK o verificar la API key
-    const model = genAI.getGenerativeModel({ 
-      model: 'gemini-1.5-flash',
-      generationConfig: {
-        maxOutputTokens: 1000,
-        temperature: 0.7,
-      },
-    });
+    // Usar API REST directamente para evitar problemas con v1beta del SDK
+    // La API v1 tiene mejor soporte para los modelos actuales
 
-    // Preparar historial de chat en formato correcto para Gemini
-    const chatHistory: any[] = [];
+    // Preparar historial de chat en formato correcto para Gemini API REST
+    const contents: any[] = [];
     if (history && Array.isArray(history) && history.length > 0) {
       for (const msg of history) {
         if (msg.role === 'user' || msg.role === 'model') {
-          chatHistory.push({
+          contents.push({
             role: msg.role === 'user' ? 'user' : 'model',
             parts: [{ text: String(msg.parts || '') }]
           });
@@ -189,33 +181,63 @@ INSTRUCCIONES:
       prompt = `${contexto}\n\nPREGUNTA DEL CLIENTE: ${message}`;
     }
 
+    // Agregar el mensaje actual
+    contents.push({
+      role: 'user',
+      parts: [{ text: prompt }]
+    });
+
     try {
-      // Si hay historial, iniciar chat con historial
-      let result;
-      if (chatHistory.length > 0) {
-        const chat = model.startChat({
-          history: chatHistory,
-        });
-        result = await chat.sendMessage(prompt);
-      } else {
-        // Si no hay historial, enviar mensaje directo
-        result = await model.generateContent(prompt);
-      }
+      // Usar API REST directamente con v1 (no v1beta)
+      // Intentar primero con gemini-1.5-flash
+      const modelsToTry = ['gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-pro'];
+      
+      for (const modelName of modelsToTry) {
+        try {
+          const response = await axios.post(
+            `${GEMINI_API_URL}/models/${modelName}:generateContent?key=${GEMINI_API_KEY}`,
+            {
+              contents: contents,
+              generationConfig: {
+                maxOutputTokens: 1000,
+                temperature: 0.7,
+              }
+            },
+            {
+              headers: {
+                'Content-Type': 'application/json',
+              },
+              timeout: 30000
+            }
+          );
 
-      const response = await result.response;
-      const text = response.text();
-
-      if (!text || text.trim() === '') {
-        throw new Error('La respuesta de Gemini está vacía');
-      }
-
-      res.json({
-        success: true,
-        data: {
-          message: text,
-          role: 'model'
+          if (response.data && response.data.candidates && response.data.candidates[0]) {
+            const text = response.data.candidates[0].content?.parts?.[0]?.text;
+            
+            if (text && text.trim() !== '') {
+              console.log(`✅ Modelo ${modelName} funcionó correctamente`);
+              res.json({
+                success: true,
+                data: {
+                  message: text,
+                  role: 'model'
+                }
+              });
+              return;
+            }
+          }
+        } catch (apiError: any) {
+          console.warn(`❌ Modelo ${modelName} falló:`, apiError?.response?.status, apiError?.response?.data?.error?.message);
+          // Continuar con el siguiente modelo
+          if (apiError?.response?.status === 404 && modelName !== modelsToTry[modelsToTry.length - 1]) {
+            continue; // Intentar siguiente modelo
+          } else {
+            throw apiError; // Si es el último modelo o error diferente, lanzar
+          }
         }
-      });
+      }
+      
+      throw new Error('Todos los modelos fallaron');
     } catch (geminiError: any) {
       console.error('Error específico de Gemini:', {
         message: geminiError?.message,
@@ -224,56 +246,8 @@ INSTRUCCIONES:
         error: geminiError
       });
 
-      // Si el modelo no está disponible, el problema puede ser:
-      // 1. El SDK está usando v1beta y los modelos no están disponibles ahí
-      // 2. La API key no tiene acceso a esos modelos
-      // 3. Necesita actualizar el SDK a una versión más reciente
-      if (geminiError?.status === 404 && geminiError?.message?.includes('not found')) {
-        console.error('❌ Modelo no disponible. Posibles causas:');
-        console.error('1. El SDK está usando v1beta y los modelos no están disponibles');
-        console.error('2. La API key no tiene acceso a los modelos');
-        console.error('3. Necesita actualizar @google/generative-ai a una versión más reciente');
-        console.error('Error completo:', geminiError?.message);
-        
-        // Intentar con modelo alternativo como último recurso
-        try {
-          console.log('Intentando con modelo alternativo: gemini-1.5-pro');
-          const fallbackModel = genAI.getGenerativeModel({ 
-            model: 'gemini-1.5-pro',
-            generationConfig: {
-              maxOutputTokens: 1000,
-              temperature: 0.7,
-            },
-          });
-
-          let fallbackResult;
-          if (chatHistory.length > 0) {
-            const chat = fallbackModel.startChat({
-              history: chatHistory,
-            });
-            fallbackResult = await chat.sendMessage(prompt);
-          } else {
-            fallbackResult = await fallbackModel.generateContent(prompt);
-          }
-
-          const fallbackResponse = await fallbackResult.response;
-          const fallbackText = fallbackResponse.text();
-
-          if (fallbackText && fallbackText.trim() !== '') {
-            console.log('✅ Modelo alternativo funcionó');
-            res.json({
-              success: true,
-              data: {
-                message: fallbackText,
-                role: 'model'
-              }
-            });
-            return;
-          }
-        } catch (fallbackError: any) {
-          console.error('❌ Modelo alternativo también falló:', fallbackError?.message);
-        }
-      }
+      // El error ya fue manejado en el loop de modelos
+      // Si llegamos aquí, todos los modelos fallaron
 
       // Mensajes de error más específicos
       let errorMessage = 'Error al procesar la consulta con el asistente';
