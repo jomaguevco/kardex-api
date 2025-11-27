@@ -5,12 +5,22 @@ import { AuthRequest } from '../middleware/auth';
 
 export const getClientes = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { page = 1, limit = 10, search = '' } = req.query;
+    const { page = 1, limit = 10, search = '', includeInactivos } = req.query;
     const offset = (Number(page) - 1) * Number(limit);
+    
+    // Obtener el usuario autenticado
+    const usuarioAutenticado = (req as any).user;
+    const esAdministrador = usuarioAutenticado?.rol === 'ADMINISTRADOR';
+    
+    // Si es administrador y se solicita incluir inactivos, o si includeInactivos es true, mostrar todos
+    const mostrarInactivos = esAdministrador && (includeInactivos === 'true' || includeInactivos === true);
 
-    const whereClause: any = {
-      activo: true
-    };
+    const whereClause: any = {};
+    
+    // Solo filtrar por activo si NO se deben mostrar inactivos
+    if (!mostrarInactivos) {
+      whereClause.activo = true;
+    }
 
     if (search) {
       whereClause[Op.or] = [
@@ -131,7 +141,8 @@ export const createCliente = async (req: Request, res: Response): Promise<void> 
       email,
       telefono,
       direccion,
-      contacto
+      contacto,
+      activo: false // Los nuevos clientes se crean como inactivos por defecto
     });
 
     res.status(201).json({

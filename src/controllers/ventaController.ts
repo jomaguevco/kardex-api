@@ -149,8 +149,18 @@ export const getFacturaPDF = async (req: Request, res: Response): Promise<void> 
 
     const pdfBuffer = await generateFacturaPDF(venta);
 
+    // Verificar que el buffer no esté vacío
+    if (!pdfBuffer || pdfBuffer.length === 0) {
+      res.status(500).json({
+        success: false,
+        message: 'Error al generar PDF: el documento está vacío'
+      });
+      return;
+    }
+
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="factura-${venta.numero_factura}.pdf"`);
+    res.setHeader('Content-Length', pdfBuffer.length.toString());
     res.send(pdfBuffer);
   } catch (error) {
     console.error('Error al generar PDF de factura:', error);

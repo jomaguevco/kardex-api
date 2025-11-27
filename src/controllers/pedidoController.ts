@@ -524,6 +524,22 @@ export const crearPedidoYpagar = async (req: Request, res: Response): Promise<vo
       }, { transaction });
     }
 
+    // Activar cliente si es su primer pedido
+    const cliente = await Cliente.findByPk(clienteUsuario.cliente_id, { transaction });
+    if (cliente && !cliente.activo) {
+      // Verificar si este es su primer pedido
+      const pedidosAnteriores = await Pedido.count({
+        where: { cliente_id: clienteUsuario.cliente_id },
+        transaction
+      });
+      
+      // Si solo tiene este pedido (count = 1), es su primer pedido
+      if (pedidosAnteriores === 1) {
+        await cliente.update({ activo: true }, { transaction });
+        console.log(`Cliente ${cliente.nombre} (ID: ${cliente.id}) activado automáticamente por su primer pedido`);
+      }
+    }
+
     // Notificar a administradores sobre nuevo pedido pagado
     await notificacionService.notificarAdministradores(
       'SISTEMA',

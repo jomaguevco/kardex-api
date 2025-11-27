@@ -6,7 +6,8 @@ import {
   getCatalogo,
   getMisFacturas,
   getEstadoCuenta,
-  getDetalleCompra
+  getDetalleCompra,
+  verificarClienteActivo
 } from '../controllers/clientePortalController';
 import {
   getMisMetodosPago,
@@ -53,6 +54,7 @@ router.get('/estado-cuenta', authenticateToken, requireRole('CLIENTE'), getEstad
  */
 router.get('/compra/:id', authenticateToken, requireRole('CLIENTE'), getDetalleCompra);
 
+<<<<<<< HEAD
 // ============ MÉTODOS DE PAGO ============
 
 /**
@@ -89,6 +91,14 @@ router.delete('/metodos-pago/:id', authenticateToken, requireRole('CLIENTE'), el
  * @access  Private (CLIENTE)
  */
 router.get('/configuracion-pagos', authenticateToken, requireRole('CLIENTE'), getConfiguracionPagos);
+=======
+/**
+ * @route   GET /api/cliente-portal/verificar-activo
+ * @desc    Verificar si el cliente está activo por DNI
+ * @access  Private (CLIENTE)
+ */
+router.get('/verificar-activo', authenticateToken, requireRole('CLIENTE'), verificarClienteActivo);
+>>>>>>> 9faaa8f (feat: GestiÃ³n de estado de clientes - Clientes inactivos por defecto, activaciÃ³n en primer pedido, validaciÃ³n de acceso al portal por DNI)
 
 export default router;
 

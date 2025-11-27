@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { Venta, DetalleVenta, Producto, Cliente, ClienteUsuario } from '../models';
+import { Venta, DetalleVenta, Producto, Cliente, ClienteUsuario, Usuario } from '../models';
 import { Op } from 'sequelize';
 import sequelize from '../config/database';
 
@@ -413,6 +413,63 @@ export const getDetalleCompra = async (req: Request, res: Response): Promise<voi
       success: false,
       message: 'Error al obtener detalle de compra',
       error: error instanceof Error ? error.message : 'Error desconocido'
+    });
+  }
+};
+
+/**
+ * Verificar si el cliente está activo por DNI
+ */
+export const verificarClienteActivo = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const usuarioId = (req as any).user?.id;
+
+    if (!usuarioId) {
+      res.status(401).json({
+        success: false,
+        message: 'No autenticado'
+      });
+      return;
+    }
+
+    // Obtener el usuario para acceder a su DNI
+    const usuario = await Usuario.findByPk(usuarioId);
+    
+    if (!usuario || !usuario.numero_documento) {
+      res.status(404).json({
+        success: false,
+        message: 'Usuario no encontrado o sin documento'
+      });
+      return;
+    }
+
+    // Buscar cliente por DNI
+    const cliente = await Cliente.findOne({
+      where: { numero_documento: usuario.numero_documento }
+    });
+
+    if (!cliente) {
+      res.status(404).json({
+        success: false,
+        message: 'Cliente no encontrado',
+        activo: false
+      });
+      return;
+    }
+
+    res.json({
+      success: true,
+      data: {
+        activo: cliente.activo,
+        cliente_id: cliente.id,
+        nombre: cliente.nombre
+      }
+    });
+  } catch (error) {
+    console.error('Error al verificar estado del cliente:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error al verificar estado del cliente'
     });
   }
 };
