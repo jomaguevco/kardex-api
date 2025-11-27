@@ -563,8 +563,15 @@ export const getEstadisticasCompras = async (req: Request, res: Response): Promi
 
     const whereClause: any = {};
     if (fecha_inicio && fecha_fin) {
+      // Ajustar fechas para incluir todo el día
+      const fechaInicioStr = String(fecha_inicio);
+      const fechaFinStr = String(fecha_fin);
+      
+      const fechaInicioParsed = new Date(fechaInicioStr + 'T00:00:00');
+      const fechaFinParsed = new Date(fechaFinStr + 'T23:59:59');
+      
       whereClause.fecha_compra = {
-        [Op.between]: [fecha_inicio, fecha_fin]
+        [Op.between]: [fechaInicioParsed, fechaFinParsed]
       };
     }
 

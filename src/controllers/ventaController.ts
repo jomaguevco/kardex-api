@@ -488,8 +488,25 @@ export const getEstadisticasVentas = async (req: Request, res: Response): Promis
 
     const whereClause: any = {};
     if (fecha_inicio && fecha_fin) {
+      // Ajustar fechas para incluir todo el día
+      // fecha_inicio: inicio del día (00:00:00)
+      // fecha_fin: fin del día (23:59:59)
+      const fechaInicioStr = String(fecha_inicio);
+      const fechaFinStr = String(fecha_fin);
+      
+      // Crear fechas con hora específica para incluir todo el rango del día
+      const fechaInicioParsed = new Date(fechaInicioStr + 'T00:00:00');
+      const fechaFinParsed = new Date(fechaFinStr + 'T23:59:59');
+      
+      console.log('getEstadisticasVentas - Rango de fechas:', {
+        fecha_inicio: fechaInicioStr,
+        fecha_fin: fechaFinStr,
+        fechaInicioParsed: fechaInicioParsed.toISOString(),
+        fechaFinParsed: fechaFinParsed.toISOString()
+      });
+      
       whereClause.fecha_venta = {
-        [Op.between]: [fecha_inicio, fecha_fin]
+        [Op.between]: [fechaInicioParsed, fechaFinParsed]
       };
     }
 
@@ -503,6 +520,8 @@ export const getEstadisticasVentas = async (req: Request, res: Response): Promis
         'impuestos'
       ]
     });
+
+    console.log('getEstadisticasVentas - Ventas encontradas:', ventas.length);
 
     const estadisticas = {
       total_ventas: ventas.length,
