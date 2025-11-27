@@ -156,9 +156,9 @@ INSTRUCCIONES:
       return;
     }
 
-    // Configurar el modelo - usar gemini-pro que es más estable
+    // Configurar el modelo - usar gemini-1.5-pro-latest que está disponible en v1beta
     const model = genAI.getGenerativeModel({ 
-      model: 'gemini-pro',
+      model: 'gemini-1.5-pro-latest',
       generationConfig: {
         maxOutputTokens: 1000,
         temperature: 0.7,
