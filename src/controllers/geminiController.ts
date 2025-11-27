@@ -4,6 +4,7 @@ import { Producto, Venta, DetalleVenta, Cliente, ClienteUsuario } from '../model
 import Pedido from '../models/Pedido';
 import DetallePedido from '../models/DetallePedido';
 import { Op } from 'sequelize';
+import sequelize from '../config/database';
 
 // Inicializar Gemini
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
@@ -29,13 +30,7 @@ export const chat = async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    if (!process.env.GEMINI_API_KEY) {
-      res.status(500).json({
-        success: false,
-        message: 'API Key de Gemini no configurada'
-      });
-      return;
-    }
+    // Validación de API key se hace más abajo para mejor manejo de errores
 
     // Obtener contexto del usuario
     let contexto = '';
@@ -57,6 +52,25 @@ export const chat = async (req: Request, res: Response): Promise<void> => {
           limit: 20,
           order: [['nombre', 'ASC']]
         });
+
+        // Obtener productos más vendidos (top 10) usando consulta SQL directa
+        const productosMasVendidos = await sequelize.query(`
+          SELECT 
+            p.id,
+            p.nombre,
+            p.codigo_interno,
+            p.precio_venta,
+            SUM(dv.cantidad) as total_vendido
+          FROM detalle_ventas dv
+          INNER JOIN productos p ON dv.producto_id = p.id
+          INNER JOIN ventas v ON dv.venta_id = v.id
+          WHERE p.activo = true AND v.estado = 'PROCESADA'
+          GROUP BY p.id, p.nombre, p.codigo_interno, p.precio_venta
+          ORDER BY total_vendido DESC
+          LIMIT 10
+        `, {
+          type: sequelize.QueryTypes.SELECT
+        }) as any[];
 
         // Obtener pedidos del cliente (últimos 5)
         const pedidos = await Pedido.findAll({
@@ -85,10 +99,25 @@ export const chat = async (req: Request, res: Response): Promise<void> => {
           limit: 5
         });
 
+        // Construir lista de productos más vendidos
+        let productosMasVendidosTexto = 'No hay datos de ventas disponibles';
+        if (productosMasVendidos && productosMasVendidos.length > 0) {
+          productosMasVendidosTexto = productosMasVendidos.map((pv: any, index: number) => {
+            const nombre = pv.nombre || 'Producto';
+            const codigo = pv.codigo_interno || 'N/A';
+            const totalVendido = Number(pv.total_vendido || 0);
+            const precio = Number(pv.precio_venta || 0).toFixed(2);
+            return `${index + 1}. ${nombre} (${codigo}): ${totalVendido} unidades vendidas - Precio: S/ ${precio}`;
+          }).join('\n');
+        }
+
         contexto = `
 CONTEXTO DEL SISTEMA KARDEX:
 Eres un asistente virtual de KARDEX, un sistema de gestión de ventas e inventario.
 El cliente actual es: ${(clienteUsuario as any).cliente?.nombre || 'Cliente'}
+
+PRODUCTOS MÁS VENDIDOS (Top 10):
+${productosMasVendidosTexto}
 
 PRODUCTOS DISPONIBLES (muestra de ${productos.length}):
 ${productos.map(p => `- ${p.nombre} (${p.codigo_interno}): S/ ${Number(p.precio_venta).toFixed(2)} - Stock: ${p.stock_actual}`).join('\n')}
@@ -107,52 +136,117 @@ INSTRUCCIONES:
 - Responde siempre en español
 - Sé amable y profesional
 - Ayuda con consultas sobre productos, pedidos y compras
-- Si preguntan por un producto específico, busca en la lista
+- Si preguntan por productos más vendidos, usa la lista de PRODUCTOS MÁS VENDIDOS
+- Si preguntan por un producto específico, busca en la lista de PRODUCTOS DISPONIBLES
 - Si preguntan por el estado de un pedido, consulta los pedidos recientes
 - Si no tienes información, sugiere contactar soporte
 - Usa emojis para hacer la conversación más amigable
 - Mantén respuestas concisas pero útiles
+- Cuando menciones productos más vendidos, incluye el número de unidades vendidas
 `;
       }
     }
 
+    // Validar API key
+    if (!process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY.trim() === '') {
+      res.status(500).json({
+        success: false,
+        message: 'API Key de Gemini no configurada correctamente'
+      });
+      return;
+    }
+
     // Configurar el modelo
-    const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
-
-    // Preparar historial de chat
-    const chatHistory = history.map((msg: ChatMessage) => ({
-      role: msg.role,
-      parts: [{ text: msg.parts }]
-    }));
-
-    // Iniciar chat con historial
-    const chat = model.startChat({
-      history: chatHistory,
+    const model = genAI.getGenerativeModel({ 
+      model: 'gemini-1.5-flash',
       generationConfig: {
-        maxOutputTokens: 500,
+        maxOutputTokens: 1000,
         temperature: 0.7,
       },
     });
 
-    // Enviar mensaje con contexto
-    const prompt = contexto ? `${contexto}\n\nPREGUNTA DEL CLIENTE: ${message}` : message;
-    const result = await chat.sendMessage(prompt);
-    const response = await result.response;
-    const text = response.text();
-
-    res.json({
-      success: true,
-      data: {
-        message: text,
-        role: 'model'
+    // Preparar historial de chat en formato correcto para Gemini
+    const chatHistory: any[] = [];
+    if (history && Array.isArray(history) && history.length > 0) {
+      for (const msg of history) {
+        if (msg.role === 'user' || msg.role === 'model') {
+          chatHistory.push({
+            role: msg.role === 'user' ? 'user' : 'model',
+            parts: [{ text: String(msg.parts || '') }]
+          });
+        }
       }
-    });
+    }
+
+    // Construir el prompt con contexto
+    let prompt = message;
+    if (contexto) {
+      prompt = `${contexto}\n\nPREGUNTA DEL CLIENTE: ${message}`;
+    }
+
+    try {
+      // Si hay historial, iniciar chat con historial
+      let result;
+      if (chatHistory.length > 0) {
+        const chat = model.startChat({
+          history: chatHistory,
+        });
+        result = await chat.sendMessage(prompt);
+      } else {
+        // Si no hay historial, enviar mensaje directo
+        result = await model.generateContent(prompt);
+      }
+
+      const response = await result.response;
+      const text = response.text();
+
+      if (!text || text.trim() === '') {
+        throw new Error('La respuesta de Gemini está vacía');
+      }
+
+      res.json({
+        success: true,
+        data: {
+          message: text,
+          role: 'model'
+        }
+      });
+    } catch (geminiError: any) {
+      console.error('Error específico de Gemini:', {
+        message: geminiError?.message,
+        status: geminiError?.status,
+        statusText: geminiError?.statusText,
+        error: geminiError
+      });
+
+      // Mensajes de error más específicos
+      let errorMessage = 'Error al procesar la consulta con el asistente';
+      
+      if (geminiError?.message?.includes('API key')) {
+        errorMessage = 'Error de autenticación con Gemini. Por favor contacta a soporte.';
+      } else if (geminiError?.message?.includes('quota') || geminiError?.message?.includes('limit')) {
+        errorMessage = 'Límite de consultas alcanzado. Por favor intenta más tarde.';
+      } else if (geminiError?.message?.includes('safety')) {
+        errorMessage = 'La consulta fue bloqueada por filtros de seguridad. Por favor reformula tu pregunta.';
+      }
+
+      res.status(500).json({
+        success: false,
+        message: errorMessage,
+        error: process.env.NODE_ENV === 'development' ? geminiError?.message : undefined
+      });
+    }
   } catch (error: any) {
-    console.error('Error en chat con Gemini:', error);
+    console.error('Error general en chat con Gemini:', {
+      message: error?.message,
+      stack: error?.stack,
+      error
+    });
+    
     res.status(500).json({
       success: false,
-      message: 'Error al procesar la consulta',
-      error: error?.message
+      message: 'Error al procesar la consulta. Por favor intenta de nuevo.',
+      error: process.env.NODE_ENV === 'development' ? error?.message : undefined
     });
   }
 };
@@ -164,13 +258,42 @@ export const getSugerencias = async (req: Request, res: Response): Promise<void>
   try {
     const usuarioId = (req as any).user?.id;
     
-    const sugerencias = [
+    // Sugerencias personalizadas según el contexto del usuario
+    let sugerencias = [
       '¿Cuáles son los productos más vendidos?',
       '¿Cuál es el estado de mi último pedido?',
       '¿Tienen productos en oferta?',
       '¿Cómo puedo hacer un pedido?',
-      '¿Cuál es mi historial de compras?'
+      '¿Cuál es mi historial de compras?',
+      '¿Qué productos tienen disponible?',
+      '¿Cómo puedo contactar con soporte?'
     ];
+
+    // Si el usuario tiene cliente asociado, agregar sugerencias personalizadas
+    if (usuarioId) {
+      try {
+        const clienteUsuario = await ClienteUsuario.findOne({
+          where: { usuario_id: usuarioId },
+          include: [{ model: Cliente, as: 'cliente' }]
+        });
+
+        if (clienteUsuario) {
+          // Agregar sugerencias específicas del cliente
+          sugerencias = [
+            '¿Cuáles son los productos más vendidos?',
+            '¿Cuál es el estado de mi último pedido?',
+            '¿Qué productos recomiendas?',
+            '¿Cómo puedo hacer un pedido?',
+            '¿Cuál es mi historial de compras?',
+            '¿Tienen productos en stock?',
+            '¿Cómo puedo pagar mi pedido?'
+          ];
+        }
+      } catch (contextError) {
+        console.error('Error al obtener contexto para sugerencias:', contextError);
+        // Continuar con sugerencias por defecto
+      }
+    }
 
     res.json({
       success: true,
