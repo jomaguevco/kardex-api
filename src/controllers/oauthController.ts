@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import { config } from '../config';
 import { Usuario, Cliente, ClienteUsuario } from '../models';
 import crypto from 'crypto';
+import emailService from '../services/emailService';
 
 // Función para generar JWT
 const generateToken = (usuario: any): string => {
@@ -199,6 +200,11 @@ export const loginWithOAuthToken = async (req: Request, res: Response): Promise<
       });
 
       console.log(`✅ Nuevo usuario registrado via ${provider}: ${email}`);
+
+      // Enviar email de bienvenida (no bloqueante)
+      emailService.sendWelcomeEmail(email, name || email.split('@')[0]).catch(err => {
+        console.error('Error enviando email de bienvenida (OAuth):', err);
+      });
     } else {
       // Actualizar foto de perfil si no tiene
       if (!usuario.foto_perfil && picture) {

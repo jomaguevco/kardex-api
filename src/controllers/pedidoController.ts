@@ -3,6 +3,7 @@ import { Pedido, DetallePedido, Cliente, ClienteUsuario, Producto, Venta, Detall
 import sequelize from '../config/database';
 import { Op } from 'sequelize';
 import notificacionService from '../services/notificacionService';
+import emailService from '../services/emailService';
 import dotenv from 'dotenv';
 
 dotenv.config();
@@ -543,6 +544,27 @@ export const crearPedidoYpagar = async (req: Request, res: Response): Promise<vo
     });
 
     await transaction.commit();
+
+    // Enviar email de confirmación de pedido (no bloqueante)
+    const clienteParaEmail = await ClienteUsuario.findOne({
+      where: { usuario_id: usuarioId },
+      include: [{ model: Cliente, as: 'cliente' }]
+    });
+    if (clienteParaEmail?.cliente?.email) {
+      const productosEmail = detallesValidados.map((det: any) => ({
+        nombre: detalles.find((d: any) => d.producto_id === det.producto_id)?.nombre || `Producto ${det.producto_id}`,
+        cantidad: det.cantidad,
+        precio: det.precio_unitario
+      }));
+      emailService.sendOrderConfirmation(
+        clienteParaEmail.cliente.email,
+        clienteParaEmail.cliente.nombre,
+        pedido.id,
+        productosEmail,
+        total,
+        metodo_pago.toUpperCase()
+      ).catch(err => console.error('Error enviando email de confirmación de pedido:', err));
+    }
 
     // Cargar el pedido completo con relaciones
     try {
@@ -1752,6 +1774,17 @@ export const marcarComoEnCamino = async (req: Request, res: Response): Promise<v
       });
     }
 
+    // Enviar email de cambio de estado (no bloqueante)
+    if (pedido.cliente?.email) {
+      emailService.sendOrderStatusUpdate(
+        pedido.cliente.email,
+        pedido.cliente.nombre,
+        pedido.id,
+        'EN_ENVIO',
+        'Tu pedido ha sido despachado y está en camino.'
+      ).catch(err => console.error('Error enviando email de estado de pedido:', err));
+    }
+
     res.json({
       success: true,
       message: 'Pedido marcado como en camino correctamente',
@@ -2030,6 +2063,17 @@ export const marcarComoEntregado = async (req: Request, res: Response): Promise<
     }
 
     await transaction.commit();
+
+    // Enviar email de pedido entregado (no bloqueante)
+    if (pedido.cliente?.email) {
+      emailService.sendOrderStatusUpdate(
+        pedido.cliente.email,
+        pedido.cliente.nombre,
+        pedido.id,
+        'ENTREGADO',
+        `Tu pedido ha sido entregado. Factura: ${numeroFactura}`
+      ).catch(err => console.error('Error enviando email de entrega:', err));
+    }
 
     console.log('marcarComoEntregado - Pedido entregado y venta generada exitosamente:', {
       pedido_id: pedido.id,

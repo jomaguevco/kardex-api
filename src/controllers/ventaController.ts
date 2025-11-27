@@ -5,6 +5,7 @@ import sequelize from '../config/database';
 import { generateFacturaPDF } from '../utils/pdfGenerator';
 import { finalizarMonitoreo, iniciarMonitoreo } from '../services/transactionMonitor';
 import notificacionService from '../services/notificacionService';
+import emailService from '../services/emailService';
 
 export const getVentas = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -320,6 +321,51 @@ export const createVenta = async (req: Request, res: Response): Promise<void> =>
 
     // Notificar venta registrada
     await notificacionService.notificarVenta(venta.id, numeroFactura, total || 0, usuario_id);
+
+    // Enviar factura por email si el cliente tiene email (no bloqueante)
+    if (cliente.email) {
+      (async () => {
+        try {
+          // Cargar venta completa con detalles para el email
+          const ventaCompleta = await Venta.findByPk(venta.id, {
+            include: [
+              { model: Cliente, as: 'cliente' },
+              { model: DetalleVenta, as: 'detalles', include: [{ model: Producto, as: 'producto' }] }
+            ]
+          });
+          
+          if (ventaCompleta && ventaCompleta.detalles) {
+            const productosEmail = ventaCompleta.detalles.map((det: any) => ({
+              nombre: det.producto?.nombre || 'Producto',
+              cantidad: det.cantidad,
+              precio: det.precio_unitario,
+              subtotal: det.subtotal
+            }));
+            
+            // Generar PDF para adjuntar
+            let pdfBuffer: Buffer | undefined;
+            try {
+              pdfBuffer = await generateFacturaPDF(ventaCompleta);
+            } catch (pdfError) {
+              console.error('Error generando PDF para email:', pdfError);
+            }
+            
+            await emailService.sendInvoice(
+              cliente.email,
+              cliente.nombre,
+              numeroFactura,
+              productosEmail,
+              subtotal || 0,
+              impuestos || 0,
+              total || 0,
+              pdfBuffer
+            );
+          }
+        } catch (emailError) {
+          console.error('Error enviando factura por email:', emailError);
+        }
+      })();
+    }
 
     res.status(201).json({
       success: true,

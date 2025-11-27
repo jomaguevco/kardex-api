@@ -9,6 +9,7 @@ import { Cliente, ClienteUsuario } from '../models';
 import { getRolePermissions } from '../middleware/permissions';
 import sequelize from '../config/database';
 import { uploadToCloudinary, deleteFromCloudinary, extractPublicIdFromUrl, isCloudinaryConfigured } from '../services/cloudinaryService';
+import emailService from '../services/emailService';
 
 export const login = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -189,10 +190,19 @@ export const requestPasswordReset = async (req: Request, res: Response): Promise
       expires_at: expiresAt
     });
 
-    // En un entorno real, aquí se enviaría un email con el token
-    // Por ahora, lo retornamos en la respuesta (solo para desarrollo)
     const resetLink = `${config.cors.origin}/reset-password?token=${token}`;
     
+    // Enviar email de recuperación de contraseña
+    if (usuario.email) {
+      emailService.sendPasswordReset(
+        usuario.email, 
+        usuario.nombre_completo || usuario.nombre_usuario, 
+        token
+      ).catch(err => {
+        console.error('Error enviando email de recuperación:', err);
+      });
+    }
+
     console.log(`Password reset link for ${usuario.email || usuario.nombre_usuario}: ${resetLink}`);
 
     res.json({
@@ -759,6 +769,11 @@ export const registerCliente = async (req: Request, res: Response): Promise<void
 
     // Obtener permisos
     const permisos = getRolePermissions('CLIENTE');
+
+    // Enviar email de bienvenida (no bloqueante)
+    emailService.sendWelcomeEmail(email, nombre).catch(err => {
+      console.error('Error enviando email de bienvenida:', err);
+    });
 
     res.status(201).json({
       success: true,

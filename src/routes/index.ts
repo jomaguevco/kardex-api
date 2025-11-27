@@ -16,6 +16,7 @@ import pedidoRoutes from './pedidos';
 import ajustesInventarioRoutes from './ajustesInventario';
 import resenaRoutes from './resenaRoutes';
 import oauthRoutes from './oauth';
+import emailRoutes from './email';
 
 const router = Router();
 
@@ -36,6 +37,7 @@ router.use('/pedidos', pedidoRoutes);
 router.use('/ajustes-inventario', ajustesInventarioRoutes);
 router.use('/resenas', resenaRoutes);
 router.use('/oauth', oauthRoutes);
+router.use('/email', emailRoutes);
 
 // Ruta de salud del servidor
 router.get('/health', (req, res) => {
