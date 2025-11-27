@@ -261,15 +261,8 @@ export const getConfiguracionPagos = async (req: Request, res: Response): Promis
         {
           banco: 'BCP',
           tipo: 'Cuenta Corriente',
-          numero: '191-2345678-0-12',
-          cci: '00219100234567801234',
-          titular: 'KARDEX S.A.C.'
-        },
-        {
-          banco: 'Interbank',
-          tipo: 'Cuenta Corriente',
-          numero: '200-3001234567',
-          cci: '00320000301234567812',
+          numero: '30572053360058',
+          cci: '00230572053360058',
           titular: 'KARDEX S.A.C.'
         }
       ]
