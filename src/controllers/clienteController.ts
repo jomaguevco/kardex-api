@@ -12,8 +12,9 @@ export const getClientes = async (req: Request, res: Response): Promise<void> =>
     const usuarioAutenticado = (req as any).user;
     const esAdministrador = usuarioAutenticado?.rol === 'ADMINISTRADOR';
     
-    // Si es administrador y se solicita incluir inactivos, o si includeInactivos es true, mostrar todos
-    const mostrarInactivos = esAdministrador && (includeInactivos === 'true' || includeInactivos === true);
+    // Si es administrador y se solicita incluir inactivos, mostrar todos
+    // req.query devuelve strings, así que comparamos con 'true' o '1'
+    const mostrarInactivos = esAdministrador && (includeInactivos === 'true' || includeInactivos === '1');
 
     const whereClause: any = {};
     

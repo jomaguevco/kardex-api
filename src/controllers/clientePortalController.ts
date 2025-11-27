@@ -432,21 +432,25 @@ export const verificarClienteActivo = async (req: Request, res: Response): Promi
       return;
     }
 
-    // Obtener el usuario para acceder a su DNI
-    const usuario = await Usuario.findByPk(usuarioId);
-    
-    if (!usuario || !usuario.numero_documento) {
+    // Buscar la relación cliente-usuario
+    const clienteUsuario = await ClienteUsuario.findOne({
+      where: { usuario_id: usuarioId },
+      include: [{
+        model: Cliente,
+        as: 'cliente'
+      }]
+    });
+
+    if (!clienteUsuario) {
       res.status(404).json({
         success: false,
-        message: 'Usuario no encontrado o sin documento'
+        message: 'No se encontró información de cliente asociada'
       });
       return;
     }
 
-    // Buscar cliente por DNI
-    const cliente = await Cliente.findOne({
-      where: { numero_documento: usuario.numero_documento }
-    });
+    // Obtener el cliente directamente por ID
+    const cliente = await Cliente.findByPk(clienteUsuario.cliente_id);
 
     if (!cliente) {
       res.status(404).json({
