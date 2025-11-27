@@ -188,12 +188,24 @@ INSTRUCCIONES:
     });
 
     try {
-      // Usar API REST directamente con v1 (no v1beta)
-      // Intentar primero con gemini-1.5-flash
-      const modelsToTry = ['gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-pro'];
+      // Usar API REST directamente con v1
+      // Modelos actualizados: usar modelos más recientes disponibles
+      // Orden: intentar primero los más recientes, luego fallbacks
+      const modelsToTry = [
+        'gemini-2.0-flash-exp',  // Modelo experimental más reciente
+        'gemini-1.5-flash-latest', // Versión latest de flash
+        'gemini-1.5-pro-latest',   // Versión latest de pro
+        'gemini-1.5-flash',        // Fallback
+        'gemini-1.5-pro',          // Fallback
+        'gemini-pro'               // Último fallback
+      ];
+      
+      let lastError: any = null;
       
       for (const modelName of modelsToTry) {
         try {
+          console.log(`🔄 Intentando con modelo: ${modelName}`);
+          
           const response = await axios.post(
             `${GEMINI_API_URL}/models/${modelName}:generateContent?key=${GEMINI_API_KEY}`,
             {
@@ -227,17 +239,88 @@ INSTRUCCIONES:
             }
           }
         } catch (apiError: any) {
-          console.warn(`❌ Modelo ${modelName} falló:`, apiError?.response?.status, apiError?.response?.data?.error?.message);
-          // Continuar con el siguiente modelo
-          if (apiError?.response?.status === 404 && modelName !== modelsToTry[modelsToTry.length - 1]) {
-            continue; // Intentar siguiente modelo
-          } else {
-            throw apiError; // Si es el último modelo o error diferente, lanzar
+          const errorMsg = apiError?.response?.data?.error?.message || apiError?.message;
+          console.warn(`❌ Modelo ${modelName} falló:`, apiError?.response?.status, errorMsg);
+          lastError = apiError;
+          
+          // Si no es 404, no intentar otros modelos
+          if (apiError?.response?.status !== 404) {
+            throw apiError;
+          }
+          
+          // Si es 404 y no es el último modelo, continuar
+          if (modelName !== modelsToTry[modelsToTry.length - 1]) {
+            continue;
           }
         }
       }
       
-      throw new Error('Todos los modelos fallaron');
+      // Si llegamos aquí, todos los modelos fallaron con 404
+      // Intentar listar modelos disponibles para diagnóstico
+      try {
+        console.log('🔍 Intentando listar modelos disponibles...');
+        const listResponse = await axios.get(
+          `${GEMINI_API_URL}/models?key=${GEMINI_API_KEY}`,
+          {
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            timeout: 10000
+          }
+        );
+        
+        if (listResponse.data && listResponse.data.models) {
+          const availableModels = listResponse.data.models
+            .filter((m: any) => m.supportedGenerationMethods?.includes('generateContent'))
+            .map((m: any) => m.name?.replace('models/', '') || m.name)
+            .slice(0, 5);
+          
+          console.log('📋 Modelos disponibles:', availableModels);
+          
+          // Intentar con el primer modelo disponible
+          if (availableModels.length > 0) {
+            const firstAvailable = availableModels[0];
+            console.log(`🔄 Intentando con modelo disponible: ${firstAvailable}`);
+            
+            const response = await axios.post(
+              `${GEMINI_API_URL}/models/${firstAvailable}:generateContent?key=${GEMINI_API_KEY}`,
+              {
+                contents: contents,
+                generationConfig: {
+                  maxOutputTokens: 1000,
+                  temperature: 0.7,
+                }
+              },
+              {
+                headers: {
+                  'Content-Type': 'application/json',
+                },
+                timeout: 30000
+              }
+            );
+
+            if (response.data && response.data.candidates && response.data.candidates[0]) {
+              const text = response.data.candidates[0].content?.parts?.[0]?.text;
+              
+              if (text && text.trim() !== '') {
+                console.log(`✅ Modelo ${firstAvailable} funcionó correctamente`);
+                res.json({
+                  success: true,
+                  data: {
+                    message: text,
+                    role: 'model'
+                  }
+                });
+                return;
+              }
+            }
+          }
+        }
+      } catch (listError: any) {
+        console.error('❌ Error al listar modelos:', listError?.message);
+      }
+      
+      throw lastError || new Error('Todos los modelos fallaron');
     } catch (geminiError: any) {
       console.error('Error específico de Gemini:', {
         message: geminiError?.message,
