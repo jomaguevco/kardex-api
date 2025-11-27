@@ -20,6 +20,7 @@ import ClienteUsuario from './ClienteUsuario';
 import Pedido from './Pedido';
 import DetallePedido from './DetallePedido';
 import Resena from './Resena';
+import MetodoPagoCliente from './MetodoPagoCliente';
 
 // Definir asociaciones
 // Usuario
@@ -64,6 +65,10 @@ DetalleCompra.belongsTo(Producto, { foreignKey: 'producto_id', as: 'producto' })
 Cliente.hasMany(Venta, { foreignKey: 'cliente_id', as: 'ventas' });
 Cliente.hasOne(ClienteUsuario, { foreignKey: 'cliente_id', as: 'clienteUsuario' });
 Cliente.hasMany(Pedido, { foreignKey: 'cliente_id', as: 'pedidos' });
+Cliente.hasMany(MetodoPagoCliente, { foreignKey: 'cliente_id', as: 'metodosPago' });
+
+// MetodoPagoCliente
+MetodoPagoCliente.belongsTo(Cliente, { foreignKey: 'cliente_id', as: 'cliente' });
 
 // Proveedor
 Proveedor.hasMany(Compra, { foreignKey: 'proveedor_id', as: 'compras' });
@@ -144,5 +149,6 @@ export {
   ClienteUsuario,
   Pedido,
   DetallePedido,
-  Resena
+  Resena,
+  MetodoPagoCliente
 };

@@ -677,7 +677,8 @@ export const registerCliente = async (req: Request, res: Response): Promise<void
       await transaction.rollback();
       res.status(400).json({
         success: false,
-        message: 'El email ya está registrado'
+        message: 'Ya existe una cuenta registrada con este correo electrónico. Por favor, inicia sesión o recupera tu contraseña.',
+        code: 'EMAIL_EXISTS'
       });
       return;
     }
@@ -699,7 +700,8 @@ export const registerCliente = async (req: Request, res: Response): Promise<void
         await transaction.rollback();
         res.status(400).json({
           success: false,
-          message: 'Este documento ya tiene una cuenta registrada'
+          message: 'Ya existe una cuenta registrada con este número de documento. Por favor, inicia sesión con tus credenciales.',
+          code: 'DOCUMENT_EXISTS'
         });
         return;
       }

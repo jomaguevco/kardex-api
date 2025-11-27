@@ -8,6 +8,13 @@ import {
   getEstadoCuenta,
   getDetalleCompra
 } from '../controllers/clientePortalController';
+import {
+  getMisMetodosPago,
+  agregarMetodoPago,
+  actualizarMetodoPago,
+  eliminarMetodoPago,
+  getConfiguracionPagos
+} from '../controllers/metodoPagoController';
 
 const router = express.Router();
 
@@ -45,6 +52,43 @@ router.get('/estado-cuenta', authenticateToken, requireRole('CLIENTE'), getEstad
  * @access  Private (CLIENTE)
  */
 router.get('/compra/:id', authenticateToken, requireRole('CLIENTE'), getDetalleCompra);
+
+// ============ MÉTODOS DE PAGO ============
+
+/**
+ * @route   GET /api/cliente-portal/metodos-pago
+ * @desc    Obtener métodos de pago del cliente
+ * @access  Private (CLIENTE)
+ */
+router.get('/metodos-pago', authenticateToken, requireRole('CLIENTE'), getMisMetodosPago);
+
+/**
+ * @route   POST /api/cliente-portal/metodos-pago
+ * @desc    Agregar nuevo método de pago
+ * @access  Private (CLIENTE)
+ */
+router.post('/metodos-pago', authenticateToken, requireRole('CLIENTE'), agregarMetodoPago);
+
+/**
+ * @route   PUT /api/cliente-portal/metodos-pago/:id
+ * @desc    Actualizar método de pago
+ * @access  Private (CLIENTE)
+ */
+router.put('/metodos-pago/:id', authenticateToken, requireRole('CLIENTE'), actualizarMetodoPago);
+
+/**
+ * @route   DELETE /api/cliente-portal/metodos-pago/:id
+ * @desc    Eliminar método de pago
+ * @access  Private (CLIENTE)
+ */
+router.delete('/metodos-pago/:id', authenticateToken, requireRole('CLIENTE'), eliminarMetodoPago);
+
+/**
+ * @route   GET /api/cliente-portal/configuracion-pagos
+ * @desc    Obtener configuración de pagos de la empresa (QR, cuentas)
+ * @access  Private (CLIENTE)
+ */
+router.get('/configuracion-pagos', authenticateToken, requireRole('CLIENTE'), getConfiguracionPagos);
 
 export default router;
 
