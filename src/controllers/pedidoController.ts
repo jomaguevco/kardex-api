@@ -2676,9 +2676,10 @@ export const crearPedidoVacio = async (req: Request, res: Response): Promise<voi
     // Crear pedido vacío con estado EN_PROCESO
     // Nota: Los pedidos vacíos desde WhatsApp se crean en EN_PROCESO pero sin información de pago
     // El pago se registrará cuando se agreguen productos y se complete el pedido
+    // Usamos usuario_id = 1 (admin) como fallback para pedidos de WhatsApp
     const pedido = await Pedido.create({
       cliente_id: cliente_id,
-      usuario_id: null, // Pedido desde WhatsApp
+      usuario_id: 1, // Pedido desde WhatsApp - usar admin como responsable
       numero_pedido: numeroPedido,
       tipo_pedido: 'COMPRA_DIRECTA',
       estado: 'EN_PROCESO',
