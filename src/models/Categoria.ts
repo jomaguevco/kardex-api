@@ -5,7 +5,7 @@ interface CategoriaAttributes {
   id: number;
   nombre: string;
   descripcion?: string;
-  imagen_url?: string;
+  // imagen_url?: string; // Removido - columna no existe en BD de producción
   activo: boolean;
   fecha_creacion?: Date;
   fecha_actualizacion?: Date;
@@ -17,7 +17,7 @@ class Categoria extends Model<CategoriaAttributes, CategoriaCreationAttributes> 
   public id!: number;
   public nombre!: string;
   public descripcion?: string;
-  public imagen_url?: string;
+  // public imagen_url?: string; // Removido - columna no existe en BD de producción
   public activo!: boolean;
   public readonly fecha_creacion!: Date;
   public readonly fecha_actualizacion!: Date;
@@ -39,10 +39,10 @@ Categoria.init(
       type: DataTypes.TEXT,
       allowNull: true
     },
-    imagen_url: {
-      type: DataTypes.STRING(500),
-      allowNull: true
-    },
+    // imagen_url: { // Removido - columna no existe en BD de producción
+    //   type: DataTypes.STRING(500),
+    //   allowNull: true
+    // },
     activo: {
       type: DataTypes.BOOLEAN,
       allowNull: false,
