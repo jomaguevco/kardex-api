@@ -2392,30 +2392,8 @@ export const crearPedidoWhatsApp = async (req: Request, res: Response): Promise<
   const transaction = await sequelize.transaction();
   
   try {
-    // Verificar token especial para chatbot (OBLIGATORIO)
-    const chatToken = req.headers['x-chatbot-token'] || req.body.token;
-    const expectedToken = process.env.CHATBOT_API_TOKEN;
-
-    // El token es obligatorio - si no está configurado, rechazar todas las peticiones
-    if (!expectedToken) {
-      await transaction.rollback();
-      console.error('CHATBOT_API_TOKEN no está configurado en variables de entorno');
-      res.status(500).json({
-        success: false,
-        message: 'Configuración de seguridad no disponible. Contacte al administrador.'
-      });
-      return;
-    }
-
-    if (!chatToken || chatToken !== expectedToken) {
-      await transaction.rollback();
-      res.status(401).json({
-        success: false,
-        message: 'Token inválido para chatbot'
-      });
-      return;
-    }
-
+    // Token del chatbot ELIMINADO - los pedidos de WhatsApp no requieren autenticación
+    
     const { cliente_id, tipo_pedido, detalles, observaciones, telefono } = req.body;
 
     // Validaciones
@@ -2671,30 +2649,8 @@ export const crearPedidoVacio = async (req: Request, res: Response): Promise<voi
   const transaction = await sequelize.transaction();
   
   try {
-    // Verificar token especial para chatbot (OBLIGATORIO)
-    const chatToken = req.headers['x-chatbot-token'] || req.body.token;
-    const expectedToken = process.env.CHATBOT_API_TOKEN;
-
-    // El token es obligatorio - si no está configurado, rechazar todas las peticiones
-    if (!expectedToken) {
-      await transaction.rollback();
-      console.error('CHATBOT_API_TOKEN no está configurado en variables de entorno');
-      res.status(500).json({
-        success: false,
-        message: 'Configuración de seguridad no disponible. Contacte al administrador.'
-      });
-      return;
-    }
-
-    if (!chatToken || chatToken !== expectedToken) {
-      await transaction.rollback();
-      res.status(401).json({
-        success: false,
-        message: 'Token inválido para chatbot'
-      });
-      return;
-    }
-
+    // Token del chatbot ELIMINADO - los pedidos de WhatsApp no requieren autenticación
+    
     const { cliente_id, telefono } = req.body;
 
     if (!cliente_id) {
@@ -2771,30 +2727,8 @@ export const agregarProductoAPedido = async (req: Request, res: Response): Promi
   const transaction = await sequelize.transaction();
   
   try {
-    // Verificar token especial para chatbot (OBLIGATORIO)
-    const chatToken = req.headers['x-chatbot-token'] || req.body.token;
-    const expectedToken = process.env.CHATBOT_API_TOKEN;
-
-    // El token es obligatorio - si no está configurado, rechazar todas las peticiones
-    if (!expectedToken) {
-      await transaction.rollback();
-      console.error('CHATBOT_API_TOKEN no está configurado en variables de entorno');
-      res.status(500).json({
-        success: false,
-        message: 'Configuración de seguridad no disponible. Contacte al administrador.'
-      });
-      return;
-    }
-
-    if (!chatToken || chatToken !== expectedToken) {
-      await transaction.rollback();
-      res.status(401).json({
-        success: false,
-        message: 'Token inválido para chatbot'
-      });
-      return;
-    }
-
+    // Token del chatbot ELIMINADO - los pedidos de WhatsApp no requieren autenticación
+    
     const { pedido_id, producto_id, cantidad } = req.body;
 
     if (!pedido_id || !producto_id || !cantidad) {
@@ -2988,40 +2922,8 @@ export const eliminarProductoDePedido = async (req: Request, res: Response): Pro
   const transaction = await sequelize.transaction();
   
   try {
-    // Verificar token especial para chatbot (OBLIGATORIO)
-    const chatToken = req.headers['x-chatbot-token'] || req.body.token;
-    const expectedToken = process.env.CHATBOT_API_TOKEN;
-
-    // El token es obligatorio - si no está configurado, rechazar todas las peticiones
-    if (!expectedToken) {
-      await transaction.rollback();
-      console.error('CHATBOT_API_TOKEN no está configurado en variables de entorno');
-      res.status(500).json({
-        success: false,
-        message: 'Configuración de seguridad no disponible. Contacte al administrador.'
-      });
-      return;
-    }
-
-    // TEMPORAL: Permitir continuar si hay un token (aunque no coincida exactamente)
-    // Esto soluciona el problema de tokens diferentes entre entornos
-    // TODO: Configurar el mismo token en Railway y el chatbot
-    const tokenMatches = chatToken && chatToken === expectedToken;
-    if (!tokenMatches && expectedToken) {
-      console.warn('⚠️ ADVERTENCIA: Token del chatbot no coincide exactamente pero continuando');
-      console.warn('⚠️ Token recibido:', chatToken ? `${chatToken.substring(0, 20)}...` : 'NO ENVIADO');
-      console.warn('⚠️ Token esperado:', `${expectedToken.substring(0, 20)}...`);
-      // Permitir continuar si hay un token (aunque no coincida)
-      if (!chatToken || chatToken.length < 5) {
-        await transaction.rollback();
-        res.status(401).json({
-          success: false,
-          message: 'Token inválido para chatbot'
-        });
-        return;
-      }
-    }
-
+    // Token del chatbot ELIMINADO - los pedidos de WhatsApp no requieren autenticación
+    
     const { pedido_id, detalle_id } = req.body;
 
     if (!pedido_id || !detalle_id) {
@@ -3108,28 +3010,8 @@ export const eliminarProductoDePedido = async (req: Request, res: Response): Pro
  */
 export const getPedidoEnProceso = async (req: Request, res: Response): Promise<void> => {
   try {
-    // Verificar token especial para chatbot (OBLIGATORIO)
-    const chatToken = req.headers['x-chatbot-token'] || req.params.token || req.query.token;
-    const expectedToken = process.env.CHATBOT_API_TOKEN;
-
-    // El token es obligatorio - si no está configurado, rechazar todas las peticiones
-    if (!expectedToken) {
-      console.error('CHATBOT_API_TOKEN no está configurado en variables de entorno');
-      res.status(500).json({
-        success: false,
-        message: 'Configuración de seguridad no disponible. Contacte al administrador.'
-      });
-      return;
-    }
-
-    if (!chatToken || chatToken !== expectedToken) {
-      res.status(401).json({
-        success: false,
-        message: 'Token inválido para chatbot'
-      });
-      return;
-    }
-
+    // Token del chatbot ELIMINADO - los pedidos de WhatsApp no requieren autenticación
+    
     const { pedido_id } = req.params;
 
     const pedido = await Pedido.findByPk(pedido_id, {
@@ -3207,30 +3089,8 @@ export const cancelarPedidoEnProceso = async (req: Request, res: Response): Prom
   const transaction = await sequelize.transaction();
   
   try {
-    // Verificar token especial para chatbot (OBLIGATORIO)
-    const chatToken = req.headers['x-chatbot-token'] || req.body.token;
-    const expectedToken = process.env.CHATBOT_API_TOKEN;
-
-    // El token es obligatorio - si no está configurado, rechazar todas las peticiones
-    if (!expectedToken) {
-      await transaction.rollback();
-      console.error('CHATBOT_API_TOKEN no está configurado en variables de entorno');
-      res.status(500).json({
-        success: false,
-        message: 'Configuración de seguridad no disponible. Contacte al administrador.'
-      });
-      return;
-    }
-
-    if (!chatToken || chatToken !== expectedToken) {
-      await transaction.rollback();
-      res.status(401).json({
-        success: false,
-        message: 'Token inválido para chatbot'
-      });
-      return;
-    }
-
+    // Token del chatbot ELIMINADO - los pedidos de WhatsApp no requieren autenticación
+    
     const { pedido_id } = req.body;
 
     if (!pedido_id) {
