@@ -154,6 +154,14 @@ export const getReporteCompras = async (req: Request, res: Response): Promise<vo
     const cantidadCompras = compras.length;
     const promedioCompra = cantidadCompras > 0 ? totalCompras / cantidadCompras : 0;
 
+    // Calcular número de proveedores únicos
+    const proveedoresUnicos = new Set(
+      compras
+        .filter(compra => compra.proveedor?.id)
+        .map(compra => compra.proveedor.id)
+    );
+    const totalProveedores = proveedoresUnicos.size;
+
     // Compras por día
     const comprasPorDia = compras.reduce((acc: any, compra) => {
       const fecha = new Date(compra.fecha_compra).toISOString().split('T')[0];
@@ -177,6 +185,9 @@ export const getReporteCompras = async (req: Request, res: Response): Promise<vo
           total_compras: totalCompras,
           cantidad_compras: cantidadCompras,
           promedio_compra: promedioCompra
+        },
+        resumen_proveedores: {
+          total_proveedores: totalProveedores
         },
         compras_por_dia: comprasPorDiaArray
       }
