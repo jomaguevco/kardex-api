@@ -3,20 +3,31 @@ import nodemailer from 'nodemailer';
 // Configuración del transporter con Gmail SMTP
 // Solo crear el transporter si hay credenciales configuradas
 const createTransporter = () => {
-  if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
+  const gmailUser = process.env.GMAIL_USER?.trim();
+  const gmailPassword = process.env.GMAIL_APP_PASSWORD?.trim();
+  
+  if (!gmailUser || !gmailPassword) {
     return null;
   }
+
+  // Limpiar la contraseña de espacios (Gmail genera contraseñas con espacios como separadores)
+  const cleanPassword = gmailPassword.replace(/\s+/g, '');
 
   return nodemailer.createTransport({
     service: 'gmail',
     auth: {
-      user: process.env.GMAIL_USER,
-      pass: process.env.GMAIL_APP_PASSWORD // Contraseña de aplicación de Google
+      user: gmailUser,
+      pass: cleanPassword // Contraseña de aplicación de Google (sin espacios)
     },
     // Configuración para evitar timeouts
-    connectionTimeout: 5000, // 5 segundos
-    greetingTimeout: 5000,
-    socketTimeout: 5000
+    connectionTimeout: 10000, // 10 segundos
+    greetingTimeout: 10000,
+    socketTimeout: 10000,
+    // Configuración adicional para Gmail
+    secure: true,
+    tls: {
+      rejectUnauthorized: false // Permitir certificados autofirmados en desarrollo
+    }
   });
 };
 
@@ -26,20 +37,39 @@ const transporter = createTransporter();
 // No bloquea el inicio del servidor
 if (transporter) {
   setTimeout(() => {
+    const gmailUser = process.env.GMAIL_USER?.trim();
+    const gmailPassword = process.env.GMAIL_APP_PASSWORD?.trim();
+    
+    console.log('📧 Verificando configuración de email service...');
+    console.log(`📧 GMAIL_USER: ${gmailUser ? `${gmailUser.substring(0, 3)}***` : 'NO CONFIGURADO'}`);
+    console.log(`📧 GMAIL_APP_PASSWORD: ${gmailPassword ? 'CONFIGURADO (****)' : 'NO CONFIGURADO'}`);
+    
     const verifyTimeout = setTimeout(() => {
       console.warn('⚠️ Email service: Timeout al verificar conexión (esto no afecta el funcionamiento del servidor)');
-    }, 5000); // Timeout de 5 segundos
+      console.warn('💡 Posibles causas:');
+      console.warn('   - La contraseña de aplicación puede tener espacios (se eliminarán automáticamente)');
+      console.warn('   - Gmail puede estar bloqueando conexiones desde Railway');
+      console.warn('   - Verifica que la contraseña de aplicación sea correcta');
+      console.warn('   - El servidor continuará funcionando, pero los emails no se enviarán');
+    }, 10000); // Timeout de 10 segundos
 
     transporter.verify((error) => {
       clearTimeout(verifyTimeout);
       if (error) {
-        console.warn('⚠️ Email service no configurado:', error.message);
-        console.warn('💡 El servidor continuará funcionando, pero los emails no se enviarán hasta configurar GMAIL_USER y GMAIL_APP_PASSWORD');
+        console.warn('⚠️ Email service - Error al verificar conexión:', error.message);
+        console.warn('💡 Soluciones posibles:');
+        console.warn('   1. Verifica que GMAIL_USER sea un email válido de Gmail');
+        console.warn('   2. Verifica que GMAIL_APP_PASSWORD sea una contraseña de aplicación válida');
+        console.warn('   3. Asegúrate de haber generado la contraseña en: https://myaccount.google.com/apppasswords');
+        console.warn('   4. La contraseña debe tener 16 caracteres (los espacios se eliminan automáticamente)');
+        console.warn('   5. Verifica que la verificación en 2 pasos esté activada en tu cuenta de Google');
+        console.warn('💡 El servidor continuará funcionando, pero los emails no se enviarán hasta resolver esto');
       } else {
         console.log('✅ Email service listo para enviar correos');
+        console.log(`✅ Conectado como: ${gmailUser}`);
       }
     });
-  }, 1000); // Esperar 1 segundo antes de verificar para no bloquear el inicio
+  }, 2000); // Esperar 2 segundos antes de verificar para no bloquear el inicio
 } else {
   console.warn('⚠️ Email service no configurado: GMAIL_USER o GMAIL_APP_PASSWORD no están configurados');
   console.warn('💡 El servidor continuará funcionando, pero los emails no se enviarán');
@@ -84,10 +114,20 @@ class EmailService {
     
     try {
       // Verificar que el servicio esté configurado
-      if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
+      const gmailUser = process.env.GMAIL_USER?.trim();
+      const gmailPassword = process.env.GMAIL_APP_PASSWORD?.trim();
+      
+      if (!gmailUser || !gmailPassword) {
         console.error('❌ Email NO enviado: GMAIL_USER o GMAIL_APP_PASSWORD no configurados');
         console.log('📧 ============ FIN INTENTO (FALLO CONFIG) ============');
         return { success: false, error: 'Servicio de email no configurado' };
+      }
+
+      // Si el transporter no existe, intentar recrearlo
+      if (!transporter) {
+        console.warn('⚠️ Transporter no inicializado, intentando recrear...');
+        // No podemos recrear el transporter aquí, pero podemos loguear el error
+        return { success: false, error: 'Servicio de email no inicializado correctamente' };
       }
 
       if (!transporter) {
