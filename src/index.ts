@@ -337,7 +337,14 @@ const startServer = async () => {
     app.listen(config.port, () => {
       console.log(`🚀 Servidor ejecutándose en puerto ${config.port}`);
       console.log(`📱 Entorno: ${config.nodeEnv}`);
-      console.log(`🌐 URL: http://localhost:${config.port}`);
+      
+      // En producción, no mostrar localhost
+      if (config.nodeEnv === 'production') {
+        const serverUrl = process.env.SERVER_URL || process.env.RAILWAY_PUBLIC_DOMAIN || `http://localhost:${config.port}`;
+        console.log(`🌐 URL: ${serverUrl}`);
+      } else {
+        console.log(`🌐 URL: http://localhost:${config.port}`);
+      }
     });
   } catch (error) {
     console.error('❌ Error al iniciar el servidor:', error);

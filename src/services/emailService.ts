@@ -1,22 +1,49 @@
 import nodemailer from 'nodemailer';
 
 // Configuración del transporter con Gmail SMTP
-const transporter = nodemailer.createTransport({
-  service: 'gmail',
-  auth: {
-    user: process.env.GMAIL_USER,
-    pass: process.env.GMAIL_APP_PASSWORD // Contraseña de aplicación de Google
+// Solo crear el transporter si hay credenciales configuradas
+const createTransporter = () => {
+  if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
+    return null;
   }
-});
 
-// Verificar conexión al iniciar (solo log, no bloquea)
-transporter.verify((error) => {
-  if (error) {
-    console.warn('⚠️ Email service no configurado:', error.message);
-  } else {
-    console.log('✅ Email service listo para enviar correos');
-  }
-});
+  return nodemailer.createTransport({
+    service: 'gmail',
+    auth: {
+      user: process.env.GMAIL_USER,
+      pass: process.env.GMAIL_APP_PASSWORD // Contraseña de aplicación de Google
+    },
+    // Configuración para evitar timeouts
+    connectionTimeout: 5000, // 5 segundos
+    greetingTimeout: 5000,
+    socketTimeout: 5000
+  });
+};
+
+const transporter = createTransporter();
+
+// Verificar conexión al iniciar de forma asíncrona con timeout
+// No bloquea el inicio del servidor
+if (transporter) {
+  setTimeout(() => {
+    const verifyTimeout = setTimeout(() => {
+      console.warn('⚠️ Email service: Timeout al verificar conexión (esto no afecta el funcionamiento del servidor)');
+    }, 5000); // Timeout de 5 segundos
+
+    transporter.verify((error) => {
+      clearTimeout(verifyTimeout);
+      if (error) {
+        console.warn('⚠️ Email service no configurado:', error.message);
+        console.warn('💡 El servidor continuará funcionando, pero los emails no se enviarán hasta configurar GMAIL_USER y GMAIL_APP_PASSWORD');
+      } else {
+        console.log('✅ Email service listo para enviar correos');
+      }
+    });
+  }, 1000); // Esperar 1 segundo antes de verificar para no bloquear el inicio
+} else {
+  console.warn('⚠️ Email service no configurado: GMAIL_USER o GMAIL_APP_PASSWORD no están configurados');
+  console.warn('💡 El servidor continuará funcionando, pero los emails no se enviarán');
+}
 
 export interface EmailOptions {
   to: string;
@@ -60,6 +87,11 @@ class EmailService {
       if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
         console.error('❌ Email NO enviado: GMAIL_USER o GMAIL_APP_PASSWORD no configurados');
         console.log('📧 ============ FIN INTENTO (FALLO CONFIG) ============');
+        return { success: false, error: 'Servicio de email no configurado' };
+      }
+
+      if (!transporter) {
+        console.error('❌ Email NO enviado: Transporter no inicializado');
         return { success: false, error: 'Servicio de email no configurado' };
       }
 
