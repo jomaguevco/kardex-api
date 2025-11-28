@@ -15,8 +15,8 @@ const router = Router();
 
 // Esquemas de validación
 const detalleCompraSchema = Joi.object({
-  producto_id: Joi.number().integer().required(),
-  cantidad: Joi.number().min(0.01).required(),
+  producto_id: Joi.number().integer().positive().required(),
+  cantidad: Joi.number().positive().required(), // Cambiado de min(0.01) a positive() para aceptar enteros
   precio_unitario: Joi.number().min(0).required(),
   descuento: Joi.number().min(0).optional()
 });
