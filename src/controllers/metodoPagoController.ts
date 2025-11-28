@@ -250,12 +250,12 @@ export const getConfiguracionPagos = async (req: Request, res: Response): Promis
       yape: {
         numero: process.env.YAPE_NUMERO || '999888777',
         nombre: process.env.YAPE_NOMBRE || 'KARDEX S.A.C.',
-        qr_url: process.env.YAPE_QR_URL || '/images/qr-yape.png'
+        qr_url: process.env.YAPE_QR_URL || null // No devolver URL por defecto si no está configurada
       },
       plin: {
         numero: process.env.PLIN_NUMERO || '999888777',
         nombre: process.env.PLIN_NOMBRE || 'KARDEX S.A.C.',
-        qr_url: process.env.PLIN_QR_URL || '/images/qr-plin.png'
+        qr_url: process.env.PLIN_QR_URL || null // No devolver URL por defecto si no está configurada
       },
       cuentas_bancarias: [
         {
