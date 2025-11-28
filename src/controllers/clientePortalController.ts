@@ -513,49 +513,41 @@ export const verificarClienteActivo = async (req: Request, res: Response): Promi
  */
 export const getCategorias = async (req: Request, res: Response): Promise<void> => {
   try {
-    // Obtener todas las categorías activas con conteo de productos
+    // Obtener todas las categorías activas
     const categorias = await Categoria.findAll({
       where: {
         activo: true
       },
-      attributes: [
-        'id',
-        'nombre',
-        'descripcion',
-        'imagen_url',
-        [sequelize.fn('COUNT', sequelize.col('productos.id')), 'productos_count']
-      ],
-      include: [
-        {
-          model: Producto,
-          as: 'productos',
-          where: {
-            activo: true
-          },
-          attributes: [],
-          required: false
-        }
-      ],
-      group: ['Categoria.id'],
-      having: sequelize.literal('COUNT(productos.id) > 0'),
-      order: [['nombre', 'ASC']],
-      raw: false
+      attributes: ['id', 'nombre', 'descripcion', 'imagen_url'],
+      order: [['nombre', 'ASC']]
     });
 
-    // Formatear respuesta
-    const categoriasFormateadas = categorias.map((categoria: any) => {
-      const categoriaData = categoria.toJSON();
-      const productosCount = categoriaData.productos_count || 
-                            (categoriaData.productos ? categoriaData.productos.length : 0);
-      
-      return {
-        id: categoriaData.id,
-        nombre: categoriaData.nombre,
-        descripcion: categoriaData.descripcion,
-        imagen_url: categoriaData.imagen_url,
-        productos_count: typeof productosCount === 'string' ? parseInt(productosCount) : (productosCount || 0)
-      };
-    });
+    // Contar productos activos por categoría usando una consulta separada
+    const categoriasConConteo = await Promise.all(
+      categorias.map(async (categoria) => {
+        const productosCount = await Producto.count({
+          where: {
+            categoria_id: categoria.id,
+            activo: true
+          }
+        });
+
+        // Solo incluir categorías que tengan productos
+        if (productosCount > 0) {
+          return {
+            id: categoria.id,
+            nombre: categoria.nombre,
+            descripcion: categoria.descripcion,
+            imagen_url: categoria.imagen_url,
+            productos_count: productosCount
+          };
+        }
+        return null;
+      })
+    );
+
+    // Filtrar categorías nulas (sin productos)
+    const categoriasFormateadas = categoriasConConteo.filter(cat => cat !== null);
 
     res.json({
       success: true,
