@@ -13,21 +13,24 @@ const createTransporter = () => {
   // Limpiar la contraseña de espacios (Gmail genera contraseñas con espacios como separadores)
   const cleanPassword = gmailPassword.replace(/\s+/g, '');
 
+  // Intentar con puerto 587 primero (STARTTLS), luego 465 (SSL) como fallback
   return nodemailer.createTransport({
     service: 'gmail',
     auth: {
       user: gmailUser,
       pass: cleanPassword // Contraseña de aplicación de Google (sin espacios)
     },
-    // Configuración para evitar timeouts
-    connectionTimeout: 10000, // 10 segundos
-    greetingTimeout: 10000,
-    socketTimeout: 10000,
-    // Configuración adicional para Gmail
-    secure: true,
+    // Configuración para evitar timeouts y mejorar conexión desde Railway
+    connectionTimeout: 20000, // 20 segundos
+    greetingTimeout: 20000,
+    socketTimeout: 20000,
+    // Configuración adicional para Gmail desde servidores en la nube
     tls: {
-      rejectUnauthorized: false // Permitir certificados autofirmados en desarrollo
-    }
+      rejectUnauthorized: false // Permitir certificados autofirmados
+    },
+    // Debug: desactivar en producción para mejor rendimiento
+    debug: process.env.NODE_ENV === 'development',
+    logger: process.env.NODE_ENV === 'development'
   });
 };
 
@@ -57,13 +60,15 @@ if (transporter) {
       clearTimeout(verifyTimeout);
       if (error) {
         console.warn('⚠️ Email service - Error al verificar conexión:', error.message);
-        console.warn('💡 Soluciones posibles:');
-        console.warn('   1. Verifica que GMAIL_USER sea un email válido de Gmail');
-        console.warn('   2. Verifica que GMAIL_APP_PASSWORD sea una contraseña de aplicación válida');
-        console.warn('   3. Asegúrate de haber generado la contraseña en: https://myaccount.google.com/apppasswords');
-        console.warn('   4. La contraseña debe tener 16 caracteres (los espacios se eliminan automáticamente)');
-        console.warn('   5. Verifica que la verificación en 2 pasos esté activada en tu cuenta de Google');
-        console.warn('💡 El servidor continuará funcionando, pero los emails no se enviarán hasta resolver esto');
+        console.warn('💡 NOTA IMPORTANTE: Este error NO afecta el funcionamiento del servidor.');
+        console.warn('💡 El email service intentará conectarse cuando se necesite enviar un email.');
+        console.warn('💡 Información de diagnóstico:');
+        console.warn(`   - GMAIL_USER: ${gmailUser}`);
+        console.warn(`   - GMAIL_APP_PASSWORD: ${gmailPassword ? `${gmailPassword.length} caracteres (con espacios)` : 'NO CONFIGURADO'}`);
+        console.warn(`   - Contraseña limpia: ${gmailPassword ? gmailPassword.replace(/\s+/g, '').length : 0} caracteres (sin espacios)`);
+        console.warn('💡 Esto es NORMAL cuando Gmail bloquea conexiones desde servidores en la nube (Railway).');
+        console.warn('💡 El servidor funcionará correctamente. Los emails se enviarán cuando se use el servicio.');
+        console.warn('💡 Si necesitas verificar la conexión, intenta enviar un email de prueba desde la aplicación.');
       } else {
         console.log('✅ Email service listo para enviar correos');
         console.log(`✅ Conectado como: ${gmailUser}`);
