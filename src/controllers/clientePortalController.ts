@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
-import { Venta, DetalleVenta, Producto, Cliente, ClienteUsuario } from '../models';
+import { Venta, DetalleVenta, Producto, Cliente, ClienteUsuario, Usuario, Categoria } from '../models';
+import Pedido from '../models/Pedido';
 import { Op } from 'sequelize';
 import sequelize from '../config/database';
 
@@ -238,7 +239,7 @@ export const getEstadoCuenta = async (req: Request, res: Response): Promise<void
         {
           model: Cliente,
           as: 'cliente',
-          attributes: ['id', 'nombre', 'numero_documento', 'email', 'telefono']
+          attributes: ['id', 'nombre', 'numero_documento', 'email', 'telefono', 'fecha_creacion']
         }
       ]
     });
@@ -317,6 +318,33 @@ export const getEstadoCuenta = async (req: Request, res: Response): Promise<void
       raw: false
     });
 
+    // Contar pedidos activos (estados que no son COMPLETADO ni CANCELADO)
+    const pedidosActivos = await Pedido.count({
+      where: {
+        cliente_id: clienteUsuario.cliente_id,
+        estado: {
+          [Op.notIn]: ['COMPLETADO', 'CANCELADO']
+        }
+      } as any
+    });
+
+    // Contar productos únicos comprados
+    const productosUnicos = await DetalleVenta.count({
+      include: [
+        {
+          model: Venta,
+          as: 'venta',
+          where: {
+            cliente_id: clienteUsuario.cliente_id,
+            estado: 'PROCESADA'
+          } as any,
+          attributes: []
+        }
+      ],
+      distinct: true,
+      col: 'producto_id'
+    });
+
     res.json({
       success: true,
       data: {
@@ -324,6 +352,8 @@ export const getEstadoCuenta = async (req: Request, res: Response): Promise<void
         cliente: clienteUsuario.cliente,
         totalCompras: totalCompras,
         totalGastado: Number(totalGastado),
+        pedidosActivos: pedidosActivos,
+        productosUnicos: productosUnicos,
         comprasPorMes: comprasPorMes.map((m: any) => ({
           mes: m.mes,
           cantidad: Number(m.cantidad),
@@ -412,6 +442,122 @@ export const getDetalleCompra = async (req: Request, res: Response): Promise<voi
     res.status(500).json({
       success: false,
       message: 'Error al obtener detalle de compra',
+      error: error instanceof Error ? error.message : 'Error desconocido'
+    });
+  }
+};
+
+/**
+ * Verificar si el cliente está activo por DNI
+ */
+export const verificarClienteActivo = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const usuarioId = (req as any).user?.id;
+
+    if (!usuarioId) {
+      res.status(401).json({
+        success: false,
+        message: 'No autenticado'
+      });
+      return;
+    }
+
+    // Buscar la relación cliente-usuario
+    const clienteUsuario = await ClienteUsuario.findOne({
+      where: { usuario_id: usuarioId },
+      include: [{
+        model: Cliente,
+        as: 'cliente'
+      }]
+    });
+
+    if (!clienteUsuario) {
+      res.status(404).json({
+        success: false,
+        message: 'No se encontró información de cliente asociada'
+      });
+      return;
+    }
+
+    // Obtener el cliente directamente por ID
+    const cliente = await Cliente.findByPk(clienteUsuario.cliente_id);
+
+    if (!cliente) {
+      res.status(404).json({
+        success: false,
+        message: 'Cliente no encontrado',
+        activo: false
+      });
+      return;
+    }
+
+    res.json({
+      success: true,
+      data: {
+        activo: cliente.activo,
+        cliente_id: cliente.id,
+        nombre: cliente.nombre
+      }
+    });
+  } catch (error) {
+    console.error('Error al verificar estado del cliente:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error al verificar estado del cliente'
+    });
+  }
+};
+
+/**
+ * Obtener categorías con conteo de productos
+ */
+export const getCategorias = async (req: Request, res: Response): Promise<void> => {
+  try {
+    // Obtener todas las categorías activas
+    const categorias = await Categoria.findAll({
+      where: {
+        activo: true
+      },
+      attributes: ['id', 'nombre', 'descripcion', 'imagen_url'],
+      order: [['nombre', 'ASC']]
+    });
+
+    // Contar productos activos por categoría usando una consulta separada
+    const categoriasConConteo = await Promise.all(
+      categorias.map(async (categoria) => {
+        const productosCount = await Producto.count({
+          where: {
+            categoria_id: categoria.id,
+            activo: true
+          }
+        });
+
+        // Solo incluir categorías que tengan productos
+        if (productosCount > 0) {
+          return {
+            id: categoria.id,
+            nombre: categoria.nombre,
+            descripcion: categoria.descripcion,
+            imagen_url: categoria.imagen_url || null,
+            productos_count: productosCount
+          };
+        }
+        return null;
+      })
+    );
+
+    // Filtrar categorías nulas (sin productos)
+    const categoriasFormateadas = categoriasConConteo.filter(cat => cat !== null);
+
+    res.json({
+      success: true,
+      data: categoriasFormateadas
+    });
+  } catch (error) {
+    console.error('Error al obtener categorías:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error al obtener categorías',
       error: error instanceof Error ? error.message : 'Error desconocido'
     });
   }

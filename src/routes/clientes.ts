@@ -36,7 +36,8 @@ const updateClienteSchema = Joi.object({
   telefono: Joi.string().max(20).optional(),
   email: Joi.string().email().optional(),
   contacto: Joi.string().max(100).optional(),
-  tipo_cliente: Joi.string().valid('NATURAL', 'JURIDICA').optional()
+  tipo_cliente: Joi.string().valid('NATURAL', 'JURIDICA').optional(),
+  activo: Joi.boolean().optional()
 });
 
 const linkPhoneSchema = Joi.object({

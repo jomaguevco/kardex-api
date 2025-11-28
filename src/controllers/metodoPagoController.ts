@@ -250,26 +250,19 @@ export const getConfiguracionPagos = async (req: Request, res: Response): Promis
       yape: {
         numero: process.env.YAPE_NUMERO || '999888777',
         nombre: process.env.YAPE_NOMBRE || 'KARDEX S.A.C.',
-        qr_url: process.env.YAPE_QR_URL || '/images/qr-yape.png'
+        qr_url: process.env.YAPE_QR_URL || null // No devolver URL por defecto si no está configurada
       },
       plin: {
         numero: process.env.PLIN_NUMERO || '999888777',
         nombre: process.env.PLIN_NOMBRE || 'KARDEX S.A.C.',
-        qr_url: process.env.PLIN_QR_URL || '/images/qr-plin.png'
+        qr_url: process.env.PLIN_QR_URL || null // No devolver URL por defecto si no está configurada
       },
       cuentas_bancarias: [
         {
           banco: 'BCP',
           tipo: 'Cuenta Corriente',
-          numero: '191-2345678-0-12',
-          cci: '00219100234567801234',
-          titular: 'KARDEX S.A.C.'
-        },
-        {
-          banco: 'Interbank',
-          tipo: 'Cuenta Corriente',
-          numero: '200-3001234567',
-          cci: '00320000301234567812',
+          numero: '30572053360058',
+          cci: '00230572053360058',
           titular: 'KARDEX S.A.C.'
         }
       ]

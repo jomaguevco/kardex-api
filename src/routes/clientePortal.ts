@@ -6,7 +6,9 @@ import {
   getCatalogo,
   getMisFacturas,
   getEstadoCuenta,
-  getDetalleCompra
+  getDetalleCompra,
+  verificarClienteActivo,
+  getCategorias
 } from '../controllers/clientePortalController';
 import {
   getMisMetodosPago,
@@ -33,6 +35,13 @@ router.get('/mis-compras', authenticateToken, requireRole('CLIENTE'), getMisComp
 router.get('/catalogo', getCatalogo); // Catálogo público
 
 /**
+ * @route   GET /api/cliente-portal/categorias
+ * @desc    Obtener categorías con conteo de productos
+ * @access  Public
+ */
+router.get('/categorias', getCategorias); // Categorías públicas
+
+/**
  * @route   GET /api/cliente-portal/mis-facturas
  * @desc    Obtener facturas del cliente
  * @access  Private (CLIENTE)
@@ -52,6 +61,13 @@ router.get('/estado-cuenta', authenticateToken, requireRole('CLIENTE'), getEstad
  * @access  Private (CLIENTE)
  */
 router.get('/compra/:id', authenticateToken, requireRole('CLIENTE'), getDetalleCompra);
+
+/**
+ * @route   GET /api/cliente-portal/verificar-activo
+ * @desc    Verificar si el cliente está activo por DNI
+ * @access  Private (CLIENTE)
+ */
+router.get('/verificar-activo', authenticateToken, requireRole('CLIENTE'), verificarClienteActivo);
 
 // ============ MÉTODOS DE PAGO ============
 
@@ -91,4 +107,3 @@ router.delete('/metodos-pago/:id', authenticateToken, requireRole('CLIENTE'), el
 router.get('/configuracion-pagos', authenticateToken, requireRole('CLIENTE'), getConfiguracionPagos);
 
 export default router;
-

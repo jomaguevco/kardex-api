@@ -37,19 +37,17 @@ export const getCompras = async (req: Request, res: Response): Promise<void> => 
     }
 
     if (estado) {
-      // Mapear estados del frontend (minúsculas) a estados del backend (mayúsculas)
-      const estadoMap: { [key: string]: string } = {
-        'pendiente': 'PENDIENTE',
-        'completada': 'PROCESADA',
-        'procesada': 'PROCESADA',
-        'cancelada': 'ANULADA',
-        'anulada': 'ANULADA'
+      // Normalizar el estado: convertir a mayúsculas y mapear valores comunes
+      const estadoNormalizado = String(estado).toUpperCase();
+      // Mapear valores del frontend a valores del backend
+      const estadoMap: Record<string, string> = {
+        'PENDIENTE': 'PENDIENTE',
+        'PROCESADA': 'PROCESADA',
+        'COMPLETADA': 'PROCESADA', // Alias para compatibilidad
+        'ANULADA': 'ANULADA',
+        'CANCELADA': 'ANULADA' // Alias para compatibilidad
       };
-      
-      const estadoNormalizado = estadoMap[estado.toString().toLowerCase()] || estado.toString().toUpperCase();
-      whereClause.estado = {
-        [Op.iLike]: estadoNormalizado
-      };
+      whereClause.estado = estadoMap[estadoNormalizado] || estadoNormalizado;
     }
 
     const { count, rows: compras } = await Compra.findAndCountAll({

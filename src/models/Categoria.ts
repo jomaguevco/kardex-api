@@ -5,6 +5,7 @@ interface CategoriaAttributes {
   id: number;
   nombre: string;
   descripcion?: string;
+  imagen_url?: string;
   activo: boolean;
   fecha_creacion?: Date;
   fecha_actualizacion?: Date;
@@ -16,6 +17,7 @@ class Categoria extends Model<CategoriaAttributes, CategoriaCreationAttributes> 
   public id!: number;
   public nombre!: string;
   public descripcion?: string;
+  public imagen_url?: string;
   public activo!: boolean;
   public readonly fecha_creacion!: Date;
   public readonly fecha_actualizacion!: Date;
@@ -35,6 +37,10 @@ Categoria.init(
     },
     descripcion: {
       type: DataTypes.TEXT,
+      allowNull: true
+    },
+    imagen_url: {
+      type: DataTypes.STRING(500),
       allowNull: true
     },
     activo: {

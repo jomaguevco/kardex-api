@@ -9,7 +9,7 @@ import emailService from '../services/emailService';
 
 export const getVentas = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { page = 1, limit = 10, search = '', fecha_inicio, fecha_fin, cliente_id } = req.query;
+    const { page = 1, limit = 10, search = '', fecha_inicio, fecha_fin, cliente_id, estado } = req.query;
     const offset = (Number(page) - 1) * Number(limit);
     const usuarioAutenticado = (req as any).user;
 
@@ -34,6 +34,20 @@ export const getVentas = async (req: Request, res: Response): Promise<void> => {
 
     if (cliente_id) {
       whereClause.cliente_id = cliente_id;
+    }
+
+    if (estado) {
+      // Normalizar el estado: convertir a mayúsculas y mapear valores comunes
+      const estadoNormalizado = String(estado).toUpperCase();
+      // Mapear valores del frontend a valores del backend
+      const estadoMap: Record<string, string> = {
+        'PENDIENTE': 'PENDIENTE',
+        'PROCESADA': 'PROCESADA',
+        'COMPLETADA': 'PROCESADA', // Alias para compatibilidad
+        'ANULADA': 'ANULADA',
+        'CANCELADA': 'ANULADA' // Alias para compatibilidad
+      };
+      whereClause.estado = estadoMap[estadoNormalizado] || estadoNormalizado;
     }
 
     // Consulta simple primero para verificar si hay datos
@@ -149,9 +163,23 @@ export const getFacturaPDF = async (req: Request, res: Response): Promise<void> 
 
     const pdfBuffer = await generateFacturaPDF(venta);
 
+    // Verificar que el buffer no esté vacío
+    if (!pdfBuffer || pdfBuffer.length === 0) {
+      res.status(500).json({
+        success: false,
+        message: 'Error al generar PDF: el documento está vacío'
+      });
+      return;
+    }
+
+    // Asegurar que el buffer sea un Buffer válido
+    const buffer = Buffer.isBuffer(pdfBuffer) ? pdfBuffer : Buffer.from(pdfBuffer);
+
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="factura-${venta.numero_factura}.pdf"`);
-    res.send(pdfBuffer);
+    res.setHeader('Content-Length', buffer.length.toString());
+    res.setHeader('Cache-Control', 'no-cache');
+    res.send(buffer);
   } catch (error) {
     console.error('Error al generar PDF de factura:', error);
     res.status(500).json({

@@ -14,9 +14,7 @@ export const getReporteVentas = async (req: Request, res: Response): Promise<voi
   try {
     const { fecha_inicio, fecha_fin, cliente_id, estado } = req.query;
     
-    const whereClause: any = {
-      estado: 'PROCESADA'
-    };
+    const whereClause: any = {};
 
     // Filtro por fechas
     if (fecha_inicio && fecha_fin) {
@@ -32,7 +30,19 @@ export const getReporteVentas = async (req: Request, res: Response): Promise<voi
 
     // Filtro por estado
     if (estado) {
-      whereClause.estado = estado;
+      // Normalizar el estado: convertir a mayúsculas y mapear valores comunes
+      const estadoNormalizado = String(estado).toUpperCase();
+      const estadoMap: Record<string, string> = {
+        'PENDIENTE': 'PENDIENTE',
+        'PROCESADA': 'PROCESADA',
+        'COMPLETADA': 'PROCESADA', // Alias para compatibilidad
+        'ANULADA': 'ANULADA',
+        'CANCELADA': 'ANULADA' // Alias para compatibilidad
+      };
+      whereClause.estado = estadoMap[estadoNormalizado] || estadoNormalizado;
+    } else {
+      // Por defecto, solo mostrar ventas procesadas si no se especifica estado
+      whereClause.estado = 'PROCESADA';
     }
 
     const ventas = await Venta.findAll({
@@ -96,9 +106,7 @@ export const getReporteCompras = async (req: Request, res: Response): Promise<vo
   try {
     const { fecha_inicio, fecha_fin, proveedor_id, estado } = req.query;
     
-    const whereClause: any = {
-      estado: 'PROCESADA'
-    };
+    const whereClause: any = {};
 
     // Filtro por fechas
     if (fecha_inicio && fecha_fin) {
@@ -114,7 +122,19 @@ export const getReporteCompras = async (req: Request, res: Response): Promise<vo
 
     // Filtro por estado
     if (estado) {
-      whereClause.estado = estado;
+      // Normalizar el estado: convertir a mayúsculas y mapear valores comunes
+      const estadoNormalizado = String(estado).toUpperCase();
+      const estadoMap: Record<string, string> = {
+        'PENDIENTE': 'PENDIENTE',
+        'PROCESADA': 'PROCESADA',
+        'COMPLETADA': 'PROCESADA', // Alias para compatibilidad
+        'ANULADA': 'ANULADA',
+        'CANCELADA': 'ANULADA' // Alias para compatibilidad
+      };
+      whereClause.estado = estadoMap[estadoNormalizado] || estadoNormalizado;
+    } else {
+      // Por defecto, solo mostrar compras procesadas si no se especifica estado
+      whereClause.estado = 'PROCESADA';
     }
 
     const compras = await Compra.findAll({
