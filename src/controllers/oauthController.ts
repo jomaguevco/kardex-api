@@ -40,9 +40,18 @@ export const googleAuth = (req: Request, res: Response, next: NextFunction) => {
 // Callback de Google
 export const googleCallback = (req: Request, res: Response, next: NextFunction) => {
   passport.authenticate('google', { session: false }, async (err: any, user: any) => {
+    // Función helper para obtener la URL del frontend correcta
+    const getFrontendUrl = () => {
+      let frontendUrl = config.oauth.frontendURL;
+      if (process.env.NODE_ENV === 'production' && frontendUrl === 'http://localhost:3000') {
+        frontendUrl = 'https://kardex-com.vercel.app';
+      }
+      return frontendUrl;
+    };
+    
     if (err || !user) {
       console.error('Error en OAuth callback:', err);
-      return res.redirect(`${config.oauth.frontendURL}/login?error=oauth_failed`);
+      return res.redirect(`${getFrontendUrl()}/login?error=oauth_failed`);
     }
 
     try {
@@ -53,7 +62,10 @@ export const googleCallback = (req: Request, res: Response, next: NextFunction) 
       const token = generateToken(user);
 
       // Redirigir al frontend con el token
-      const redirectUrl = new URL(`${config.oauth.frontendURL}/oauth/callback`);
+      const frontendUrl = getFrontendUrl();
+      console.log(`🔐 Redirigiendo a frontend: ${frontendUrl}/oauth/callback`);
+      
+      const redirectUrl = new URL(`${frontendUrl}/oauth/callback`);
       redirectUrl.searchParams.set('token', token);
       redirectUrl.searchParams.set('user', JSON.stringify({
         id: user.id,
@@ -67,7 +79,8 @@ export const googleCallback = (req: Request, res: Response, next: NextFunction) 
       res.redirect(redirectUrl.toString());
     } catch (error) {
       console.error('Error procesando OAuth callback:', error);
-      res.redirect(`${config.oauth.frontendURL}/login?error=oauth_failed`);
+      const frontendUrl = getFrontendUrl();
+      res.redirect(`${frontendUrl}/login?error=oauth_failed`);
     }
   })(req, res, next);
 };

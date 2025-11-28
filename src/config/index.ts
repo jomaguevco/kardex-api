@@ -96,7 +96,25 @@ export const config = {
       clientSecret: process.env.MICROSOFT_CLIENT_SECRET || '',
       callbackURL: process.env.MICROSOFT_CALLBACK_URL || '/api/auth/microsoft/callback'
     },
-    frontendURL: process.env.FRONTEND_URL || 'http://localhost:3000'
+    frontendURL: (() => {
+      // En producción, intentar detectar la URL del frontend automáticamente
+      if (process.env.FRONTEND_URL) {
+        return process.env.FRONTEND_URL;
+      }
+      
+      // Si estamos en Railway y hay una URL de Vercel configurada
+      if (process.env.VERCEL_URL) {
+        return `https://${process.env.VERCEL_URL}`;
+      }
+      
+      // Si hay una variable de entorno de Vercel
+      if (process.env.NEXT_PUBLIC_VERCEL_URL) {
+        return `https://${process.env.NEXT_PUBLIC_VERCEL_URL}`;
+      }
+      
+      // Por defecto, usar localhost en desarrollo
+      return 'http://localhost:3000';
+    })()
   }
 };
 
