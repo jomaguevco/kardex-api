@@ -19,28 +19,31 @@ export const getMisCompras = async (req: Request, res: Response): Promise<void> 
       return;
     }
 
+    const { page = '1', limit = '10', fecha_desde, fecha_hasta } = req.query;
+    const offset = (parseInt(page as string) - 1) * parseInt(limit as string);
+
     // Buscar la relación cliente-usuario
     const clienteUsuario = await ClienteUsuario.findOne({
       where: { usuario_id: usuarioId }
     });
 
-    if (!clienteUsuario) {
-      res.status(404).json({
-        success: false,
-        message: 'No se encontró información de cliente asociada'
-      });
-      return;
-    }
-
-    const { page = '1', limit = '10', fecha_desde, fecha_hasta } = req.query;
-    const offset = (parseInt(page as string) - 1) * parseInt(limit as string);
-
-    // Filtros de fecha
+    // Construir whereClause: buscar por cliente_id (si existe relación) O por usuario_id (fallback)
     const whereClause: any = {
-      cliente_id: clienteUsuario.cliente_id,
       estado: 'PROCESADA'
     };
 
+    if (clienteUsuario) {
+      // Si existe la relación ClienteUsuario, buscar por cliente_id
+      whereClause.cliente_id = clienteUsuario.cliente_id;
+      console.log(`[getMisCompras] Buscando compras por cliente_id: ${clienteUsuario.cliente_id}`);
+    } else {
+      // Fallback: buscar directamente por usuario_id
+      // Esto asegura que las ventas aparezcan incluso si la relación ClienteUsuario no existe
+      whereClause.usuario_id = usuarioId;
+      console.log(`[getMisCompras] No se encontró relación ClienteUsuario, buscando por usuario_id: ${usuarioId}`);
+    }
+
+    // Filtros de fecha
     if (fecha_desde || fecha_hasta) {
       whereClause.fecha_venta = {};
       if (fecha_desde) {
@@ -70,6 +73,8 @@ export const getMisCompras = async (req: Request, res: Response): Promise<void> 
       limit: parseInt(limit as string),
       offset
     });
+
+    console.log(`[getMisCompras] Encontradas ${count} compras para usuario ${usuarioId}`);
 
     res.json({
       success: true,
