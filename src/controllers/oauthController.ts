@@ -19,9 +19,23 @@ const generateToken = (usuario: any): string => {
 };
 
 // Iniciar autenticación con Google
-export const googleAuth = passport.authenticate('google', {
-  scope: ['profile', 'email']
-});
+export const googleAuth = (req: Request, res: Response, next: NextFunction) => {
+  // Verificar que las credenciales estén configuradas
+  const googleClientId = process.env.GOOGLE_CLIENT_ID;
+  const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  
+  if (!googleClientId || !googleClientSecret) {
+    console.error('❌ Google OAuth no configurado: faltan GOOGLE_CLIENT_ID o GOOGLE_CLIENT_SECRET');
+    return res.status(500).json({
+      success: false,
+      message: 'Google OAuth no está configurado. Por favor, configura GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET en las variables de entorno de Railway.'
+    });
+  }
+  
+  return passport.authenticate('google', {
+    scope: ['profile', 'email']
+  })(req, res, next);
+};
 
 // Callback de Google
 export const googleCallback = (req: Request, res: Response, next: NextFunction) => {

@@ -89,7 +89,7 @@ export const config = {
     google: {
       clientId: process.env.GOOGLE_CLIENT_ID || '',
       clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
-      callbackURL: process.env.GOOGLE_CALLBACK_URL || '/api/auth/google/callback'
+      callbackURL: process.env.GOOGLE_CALLBACK_URL || '/api/oauth/google/callback'
     },
     microsoft: {
       clientId: process.env.MICROSOFT_CLIENT_ID || '',

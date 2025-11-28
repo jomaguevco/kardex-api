@@ -5,11 +5,30 @@ import { Usuario, Cliente, ClienteUsuario } from '../models';
 import crypto from 'crypto';
 
 // Configurar estrategia de Google
-if (config.oauth?.google?.clientId && config.oauth?.google?.clientSecret) {
-  passport.use(new GoogleStrategy({
-    clientID: config.oauth.google.clientId,
-    clientSecret: config.oauth.google.clientSecret,
-    callbackURL: config.oauth.google.callbackURL || '/api/auth/google/callback',
+const googleClientId = config.oauth?.google?.clientId;
+const googleClientSecret = config.oauth?.google?.clientSecret;
+
+if (googleClientId && googleClientSecret) {
+  // Construir callbackURL completo si no está completo
+  let callbackURL = config.oauth.google.callbackURL || '/api/oauth/google/callback';
+  
+  // Si el callbackURL no es una URL completa, construirla
+  if (!callbackURL.startsWith('http')) {
+    // En Railway, usar la URL pública del servicio
+    const railwayUrl = process.env.RAILWAY_PUBLIC_DOMAIN 
+      ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}`
+      : process.env.BACKEND_URL || 'http://localhost:4001';
+    callbackURL = `${railwayUrl}${callbackURL.startsWith('/') ? callbackURL : '/' + callbackURL}`;
+  }
+
+  console.log('🔐 Configurando estrategia de Google OAuth...');
+  console.log(`   ClientID: ${googleClientId.substring(0, 10)}...`);
+  console.log(`   CallbackURL: ${callbackURL}`);
+
+  passport.use('google', new GoogleStrategy({
+    clientID: googleClientId,
+    clientSecret: googleClientSecret,
+    callbackURL: callbackURL,
     scope: ['profile', 'email']
   }, async (accessToken, refreshToken, profile, done) => {
     try {
@@ -75,6 +94,14 @@ if (config.oauth?.google?.clientId && config.oauth?.google?.clientSecret) {
       return done(error as Error, undefined);
     }
   }));
+  
+  console.log('✅ Estrategia de Google OAuth configurada correctamente');
+} else {
+  console.warn('⚠️ Google OAuth no configurado: GOOGLE_CLIENT_ID o GOOGLE_CLIENT_SECRET no están configurados');
+  console.warn('💡 Para habilitar login con Google, configura estas variables de entorno:');
+  console.warn('   - GOOGLE_CLIENT_ID');
+  console.warn('   - GOOGLE_CLIENT_SECRET');
+  console.warn('   - GOOGLE_CALLBACK_URL (opcional)');
 }
 
 // Serialización de usuario
