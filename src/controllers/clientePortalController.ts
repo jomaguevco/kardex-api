@@ -538,7 +538,7 @@ export const getCategorias = async (req: Request, res: Response): Promise<void> 
             id: categoria.id,
             nombre: categoria.nombre,
             descripcion: categoria.descripcion,
-            imagen_url: categoria.imagen_url,
+            imagen_url: categoria.imagen_url || null,
             productos_count: productosCount
           };
         }
