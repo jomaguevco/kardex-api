@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { Venta, DetalleVenta, Producto, Cliente, ClienteUsuario, Usuario } from '../models';
+import { Venta, DetalleVenta, Producto, Cliente, ClienteUsuario, Usuario, Categoria } from '../models';
 import Pedido from '../models/Pedido';
 import { Op } from 'sequelize';
 import sequelize from '../config/database';
@@ -504,6 +504,69 @@ export const verificarClienteActivo = async (req: Request, res: Response): Promi
     res.status(500).json({
       success: false,
       message: 'Error al verificar estado del cliente'
+    });
+  }
+};
+
+/**
+ * Obtener categorías con conteo de productos
+ */
+export const getCategorias = async (req: Request, res: Response): Promise<void> => {
+  try {
+    // Obtener todas las categorías activas con conteo de productos
+    const categorias = await Categoria.findAll({
+      where: {
+        activo: true
+      },
+      attributes: [
+        'id',
+        'nombre',
+        'descripcion',
+        'imagen_url',
+        [sequelize.fn('COUNT', sequelize.col('productos.id')), 'productos_count']
+      ],
+      include: [
+        {
+          model: Producto,
+          as: 'productos',
+          where: {
+            activo: true
+          },
+          attributes: [],
+          required: false
+        }
+      ],
+      group: ['Categoria.id'],
+      having: sequelize.literal('COUNT(productos.id) > 0'),
+      order: [['nombre', 'ASC']],
+      raw: false
+    });
+
+    // Formatear respuesta
+    const categoriasFormateadas = categorias.map((categoria: any) => {
+      const categoriaData = categoria.toJSON();
+      const productosCount = categoriaData.productos_count || 
+                            (categoriaData.productos ? categoriaData.productos.length : 0);
+      
+      return {
+        id: categoriaData.id,
+        nombre: categoriaData.nombre,
+        descripcion: categoriaData.descripcion,
+        imagen_url: categoriaData.imagen_url,
+        productos_count: typeof productosCount === 'string' ? parseInt(productosCount) : (productosCount || 0)
+      };
+    });
+
+    res.json({
+      success: true,
+      data: categoriasFormateadas
+    });
+  } catch (error) {
+    console.error('Error al obtener categorías:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error al obtener categorías',
+      error: error instanceof Error ? error.message : 'Error desconocido'
     });
   }
 };

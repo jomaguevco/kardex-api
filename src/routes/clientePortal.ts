@@ -7,7 +7,8 @@ import {
   getMisFacturas,
   getEstadoCuenta,
   getDetalleCompra,
-  verificarClienteActivo
+  verificarClienteActivo,
+  getCategorias
 } from '../controllers/clientePortalController';
 import {
   getMisMetodosPago,
@@ -32,6 +33,13 @@ router.get('/mis-compras', authenticateToken, requireRole('CLIENTE'), getMisComp
  * @access  Private (CLIENTE) o Public (dependiendo de configuración)
  */
 router.get('/catalogo', getCatalogo); // Catálogo público
+
+/**
+ * @route   GET /api/cliente-portal/categorias
+ * @desc    Obtener categorías con conteo de productos
+ * @access  Public
+ */
+router.get('/categorias', getCategorias); // Categorías públicas
 
 /**
  * @route   GET /api/cliente-portal/mis-facturas
