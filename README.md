@@ -7,7 +7,7 @@
 ## Qué es
 
 API REST del **sistema de ventas e inventario Kardex**. Da servicio al panel web
-[`kardex.com`](https://github.com/jomaguevco/kardex.com) y al chatbot
+[`kardex-web`](https://github.com/jomaguevco/kardex-web) y al chatbot
 [`chatdex`](https://github.com/jomaguevco/chatdex).
 
 ## Funcionalidades

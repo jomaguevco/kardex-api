@@ -1,16 +1,16 @@
-# 🎯 Estado de Implementación del Sistema de Roles KARDEX
+# Estado de Implementación del Sistema de Roles KARDEX
 
-## ✅ BACKEND COMPLETADO (100%)
+## Sí BACKEND COMPLETADO (100%)
 
 ### 1. Modelos de Datos
-- ✅ **Usuario.ts** - Modificado para incluir rol CLIENTE y campo `es_cliente_publico`
-- ✅ **ClienteUsuario.ts** - Tabla puente entre Cliente y Usuario (NUEVO)
-- ✅ **Pedido.ts** - Modelo de pedidos de clientes (NUEVO)
-- ✅ **DetallePedido.ts** - Detalles de productos en pedidos (NUEVO)
-- ✅ **index.ts** - Relaciones entre modelos configuradas
+- Sí **Usuario.ts** - Modificado para incluir rol CLIENTE y campo `es_cliente_publico`
+- Sí **ClienteUsuario.ts** - Tabla puente entre Cliente y Usuario (NUEVO)
+- Sí **Pedido.ts** - Modelo de pedidos de clientes (NUEVO)
+- Sí **DetallePedido.ts** - Detalles de productos en pedidos (NUEVO)
+- Sí **index.ts** - Relaciones entre modelos configuradas
 
 ### 2. Middleware y Permisos
-- ✅ **permissions.ts** - Sistema completo de permisos por rol (NUEVO)
+- Sí **permissions.ts** - Sistema completo de permisos por rol (NUEVO)
   - `requireRole()` - Middleware para proteger rutas
   - `requirePermission()` - Verificar permisos específicos
   - `canAccessResource()` - Verificar acceso a recursos
@@ -18,55 +18,55 @@
   - Matriz de permisos completa
 
 ### 3. Controllers
-- ✅ **authController.ts** - Actualizado con:
+- Sí **authController.ts** - Actualizado con:
   - `registerCliente()` - Registro público de clientes
   - `getPermissions()` - Obtener permisos del usuario
   - `login()` - Retorna permisos del rol
-- ✅ **clientePortalController.ts** - Portal de cliente completo (NUEVO)
+- Sí **clientePortalController.ts** - Portal de cliente completo (NUEVO)
   - `getMisCompras()` - Historial de compras
   - `getCatalogo()` - Catálogo de productos
   - `getMisFacturas()` - Facturas del cliente
   - `getEstadoCuenta()` - Estado de cuenta
   - `getDetalleCompra()` - Detalle de compra específica
-- ✅ **pedidoController.ts** - Gestión de pedidos (NUEVO)
+- Sí **pedidoController.ts** - Gestión de pedidos (NUEVO)
   - `crearPedido()` - Cliente crea pedido
   - `getPedidosPendientes()` - Lista de pedidos pendientes
   - `getMisPedidos()` - Pedidos del cliente
   - `aprobarPedido()` - Convertir pedido en venta
   - `rechazarPedido()` - Rechazar pedido
   - `getDetallePedido()` - Detalle de pedido
-- ✅ **ventaController.ts** - Modificado para filtrar por rol
+- Sí **ventaController.ts** - Modificado para filtrar por rol
   - Vendedores solo ven sus propias ventas
 
 ### 4. Rutas
-- ✅ **auth.ts** - Actualizado con nuevas rutas
+- Sí **auth.ts** - Actualizado con nuevas rutas
   - `POST /auth/register-cliente` - Registro público
   - `GET /auth/permissions` - Obtener permisos
-- ✅ **clientePortal.ts** - Rutas del portal cliente (NUEVO)
-- ✅ **pedidos.ts** - Rutas de pedidos (NUEVO)
-- ✅ **index.ts** - Rutas principales actualizadas
+- Sí **clientePortal.ts** - Rutas del portal cliente (NUEVO)
+- Sí **pedidos.ts** - Rutas de pedidos (NUEVO)
+- Sí **index.ts** - Rutas principales actualizadas
 
 ### 5. Base de Datos
-- ✅ **createRolesTables.sql** - Script SQL completo (NUEVO)
-- ✅ **runRolesMigration.ts** - Script ejecutable para migración (NUEVO)
+- Sí **createRolesTables.sql** - Script SQL completo (NUEVO)
+- Sí **runRolesMigration.ts** - Script ejecutable para migración (NUEVO)
 
 ---
 
-## ⏳ FRONTEND PARCIALMENTE COMPLETADO (30%)
+## FRONTEND PARCIALMENTE COMPLETADO (30%)
 
 ### Completado:
-- ✅ **usePermissions.ts** - Hook de permisos (NUEVO)
-- ✅ **authStore.ts** - Actualizado con:
+- Sí **usePermissions.ts** - Hook de permisos (NUEVO)
+- Sí **authStore.ts** - Actualizado con:
   - Campo `permisos`
   - Método `getRedirectPath()` - Redirección por rol
   - Almacenamiento de permisos en localStorage
 
 ### Pendiente:
-- ❌ **RoleProtectedRoute.tsx** - Componente de protección por rol
-- ❌ **Sidebar.tsx** - Hacer dinámico según rol
-- ❌ **ClienteLayout.tsx** - Layout específico para clientes
-- ❌ **Página de registro** - `/registro/page.tsx`
-- ❌ **Portal de cliente completo**:
+- No **RoleProtectedRoute.tsx** - Componente de protección por rol
+- No **Sidebar.tsx** - Hacer dinámico según rol
+- No **ClienteLayout.tsx** - Layout específico para clientes
+- No **Página de registro** - `/registro/page.tsx`
+- No **Portal de cliente completo**:
   - `/cliente-portal/page.tsx` - Dashboard cliente
   - `/cliente-portal/mis-compras/page.tsx`
   - `/cliente-portal/catalogo/page.tsx`
@@ -74,17 +74,17 @@
   - `/cliente-portal/facturas/page.tsx`
   - `/cliente-portal/estado-cuenta/page.tsx`
   - `/cliente-portal/chatbot/page.tsx` - Preparación
-- ❌ **Ajustes para vendedor**:
+- No **Ajustes para vendedor**:
   - Dashboard filtrado
   - `/pedidos-pendientes/page.tsx` - Aprobar/rechazar
-- ❌ **Login mejorado** - Redirección automática por rol
-- ❌ **Services**:
+- No **Login mejorado** - Redirección automática por rol
+- No **Services**:
   - `clientePortalService.ts`
   - `pedidoService.ts`
 
 ---
 
-## 📋 INSTRUCCIONES DE DEPLOYMENT
+## INSTRUCCIONES DE DEPLOYMENT
 
 ### 1. Ejecutar Migración de Base de Datos
 
@@ -134,7 +134,7 @@ git push origin main
 
 ---
 
-## 🎯 MATRIZ DE PERMISOS IMPLEMENTADA
+## MATRIZ DE PERMISOS IMPLEMENTADA
 
 | Recurso | ADMIN | VENDEDOR | CLIENTE |
 |---------|-------|----------|---------|
@@ -153,7 +153,7 @@ git push origin main
 
 ---
 
-## 🔑 CREDENCIALES DE PRUEBA
+## CREDENCIALES DE PRUEBA
 
 ### Usuarios Existentes:
 ```
@@ -181,7 +181,7 @@ Usar endpoint: `POST /api/auth/register-cliente`
 
 ---
 
-## 🚀 PRÓXIMOS PASOS PARA COMPLETAR
+## PRÓXIMOS PASOS PARA COMPLETAR
 
 ### Alta Prioridad:
 1. Crear componente `RoleProtectedRoute` para proteger rutas frontend
@@ -201,7 +201,7 @@ Usar endpoint: `POST /api/auth/register-cliente`
 
 ---
 
-## 📝 NOTAS TÉCNICAS
+## NOTAS TÉCNICAS
 
 ### Seguridad:
 - Todos los endpoints verifican permisos en el backend
@@ -221,7 +221,7 @@ Usar endpoint: `POST /api/auth/register-cliente`
 
 ---
 
-## 🐛 PROBLEMAS CONOCIDOS
+## PROBLEMAS CONOCIDOS
 
 1. **Frontend incompleto**: Muchas páginas y componentes faltan por crear
 2. **Testing pendiente**: No se ha probado completamente el sistema
@@ -229,29 +229,29 @@ Usar endpoint: `POST /api/auth/register-cliente`
 
 ---
 
-## ✨ CARACTERÍSTICAS IMPLEMENTADAS
+## CARACTERÍSTICAS IMPLEMENTADAS
 
 ### Para ADMINISTRADOR:
-- ✅ Acceso total al sistema
-- ✅ Gestión de usuarios
-- ✅ Aprobación de pedidos
-- ✅ Todos los reportes
+- Sí Acceso total al sistema
+- Sí Gestión de usuarios
+- Sí Aprobación de pedidos
+- Sí Todos los reportes
 
 ### Para VENDEDOR:
-- ✅ Registro de ventas
-- ✅ Ver solo sus propias ventas
-- ✅ Búsqueda de productos
-- ✅ Aprobación de pedidos
-- ✅ Reportes de sus ventas
+- Sí Registro de ventas
+- Sí Ver solo sus propias ventas
+- Sí Búsqueda de productos
+- Sí Aprobación de pedidos
+- Sí Reportes de sus ventas
 
 ### Para CLIENTE:
-- ✅ Registro público
-- ✅ Historial de compras
-- ✅ Ver catálogo de productos
-- ✅ Crear pedidos
-- ✅ Ver facturas
-- ✅ Estado de cuenta
-- ⏳ Chatbot (preparado, no implementado)
+- Sí Registro público
+- Sí Historial de compras
+- Sí Ver catálogo de productos
+- Sí Crear pedidos
+- Sí Ver facturas
+- Sí Estado de cuenta
+- Chatbot (preparado, no implementado)
 
 ---
 

@@ -1,12 +1,12 @@
 # Checklist de Deployment - Sistema KARDEX
 
-## 📋 Resumen
+## Resumen
 
 Este documento contiene todos los pasos necesarios para desplegar el sistema KARDEX en producción, incluyendo backend (Railway), frontend (Vercel) y base de datos (MySQL en Railway).
 
 ---
 
-## 🚀 Backend - Railway
+## Backend - Railway
 
 ### Requisitos Previos
 - Cuenta de Railway activa
@@ -59,11 +59,11 @@ ALLOW_CLIENT_REGISTRATION=true
    ```
 
    **Verificar que se crearon:**
-   - ✅ Columna `es_cliente_publico` en tabla `usuarios`
-   - ✅ Enum `rol` incluye 'CLIENTE'
-   - ✅ Tabla `cliente_usuario`
-   - ✅ Tabla `pedidos`
-   - ✅ Tabla `detalle_pedidos`
+   - Sí Columna `es_cliente_publico` en tabla `usuarios`
+   - Sí Enum `rol` incluye 'CLIENTE'
+   - Sí Tabla `cliente_usuario`
+   - Sí Tabla `pedidos`
+   - Sí Tabla `detalle_pedidos`
 
 3. **Verificar Deployment**
    ```bash
@@ -82,15 +82,15 @@ ALLOW_CLIENT_REGISTRATION=true
 
 4. **Verificar Logs**
    ```
-   ✅ Conexión a la base de datos establecida
-   ✅ Modelos sincronizados (tablas verificadas)
-   ✅ Schema de base de datos verificado correctamente
-   ✅ Usuario admin ya existe
+   Sí Conexión a la base de datos establecida
+   Sí Modelos sincronizados (tablas verificadas)
+   Sí Schema de base de datos verificado correctamente
+   Sí Usuario admin ya existe
    ```
 
 ---
 
-## 🎨 Frontend - Vercel
+## Frontend - Vercel
 
 ### Requisitos Previos
 - Cuenta de Vercel activa
@@ -128,13 +128,13 @@ NEXT_PUBLIC_API_URL=https://kardexaplicacion.up.railway.app/api
    ```
 
    **Verificar:**
-   - ✅ Página de login carga correctamente
-   - ✅ Conexión con backend funciona (health check)
-   - ✅ No hay errores en consola del navegador
+   - Sí Página de login carga correctamente
+   - Sí Conexión con backend funciona (health check)
+   - Sí No hay errores en consola del navegador
 
 ---
 
-## 🗄️ Base de Datos - MySQL en Railway
+## Base de Datos - MySQL en Railway
 
 ### Credenciales de Conexión
 
@@ -178,7 +178,7 @@ SHOW TABLES LIKE 'cliente_usuario';
 
 ---
 
-## 🧪 Testing Post-Deployment
+## Testing Post-Deployment
 
 ### 1. Testing de Autenticación
 
@@ -197,19 +197,19 @@ curl -X POST https://kardexaplicacion.up.railway.app/api/auth/login \
 ### 2. Testing de Roles
 
 **ADMINISTRADOR (admin / admin123)**
-- ✅ Login → Redirige a `/dashboard`
-- ✅ Acceso a todos los módulos
-- ✅ Sidebar muestra: Dashboard, Productos, Ventas, Compras, KARDEX, Clientes, Proveedores, Reportes, Perfil
+- Sí Login → Redirige a `/dashboard`
+- Sí Acceso a todos los módulos
+- Sí Sidebar muestra: Dashboard, Productos, Ventas, Compras, KARDEX, Clientes, Proveedores, Reportes, Perfil
 
 **VENDEDOR (vendedor1 / vendedor123)**
-- ✅ Login → Redirige a `/ventas`
-- ✅ Solo ve sus propias ventas
-- ✅ Sidebar muestra: Dashboard, Ventas, Clientes, Productos (lectura), Perfil
+- Sí Login → Redirige a `/ventas`
+- Sí Solo ve sus propias ventas
+- Sí Sidebar muestra: Dashboard, Ventas, Clientes, Productos (lectura), Perfil
 
 **CLIENTE (registro nuevo)**
-- ✅ Registro público funciona en `/registro`
-- ✅ Login → Redirige a `/cliente-portal`
-- ✅ Sidebar muestra: Mi Portal, Mis Compras, Catálogo, Mis Pedidos, Facturas, Estado de Cuenta
+- Sí Registro público funciona en `/registro`
+- Sí Login → Redirige a `/cliente-portal`
+- Sí Sidebar muestra: Mi Portal, Mis Compras, Catálogo, Mis Pedidos, Facturas, Estado de Cuenta
 
 ### 3. Testing de Endpoints Nuevos
 
@@ -236,7 +236,7 @@ curl https://kardexaplicacion.up.railway.app/api/cliente-portal/mis-compras \
 
 ---
 
-## 🔧 Troubleshooting
+## Troubleshooting
 
 ### Error: "Unknown column 'es_cliente_publico'"
 
@@ -280,7 +280,7 @@ RATE_LIMIT_WINDOW_MS=900000
 
 ---
 
-## 📊 Monitoreo
+## Monitoreo
 
 ### Railway
 - **Logs:** Railway Dashboard → Service → Logs
@@ -294,7 +294,7 @@ RATE_LIMIT_WINDOW_MS=900000
 
 ---
 
-## 🔄 Actualización del Sistema
+## Actualización del Sistema
 
 ### Backend
 
@@ -323,7 +323,7 @@ git push origin main
 
 ---
 
-## 📝 Credenciales de Usuarios Demo
+## Credenciales de Usuarios Demo
 
 ```
 ADMINISTRADOR:
@@ -343,7 +343,7 @@ CLIENTE:
 
 ---
 
-## ✅ Checklist Final
+## Sí Checklist Final
 
 - [ ] Backend desplegado en Railway
 - [ ] Frontend desplegado en Vercel
@@ -363,7 +363,7 @@ CLIENTE:
 
 ---
 
-## 🆘 Soporte
+## Soporte
 
 Si encuentras problemas durante el deployment:
 
